@@ -1,0 +1,61 @@
+name: Restore Firestore
+
+# Puts documents back from a daily backup. Run it from the Actions tab:
+# Restore Firestore -> Run workflow. Leave "Write" unticked first to see what
+# would change, then run it again with it ticked. See firestore_restore.py.
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup:
+        description: "Backup to restore from: a date like 2026-11-20, or latest"
+        required: true
+        default: "latest"
+      docs:
+        description: "Documents to restore, comma-separated (like questlog/danni-quest-log), or all"
+        required: true
+      write:
+        description: "Write: actually restore (leave unticked to only preview)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Get repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Firebase
+        run: pip install firebase-admin
+
+      - name: Restore
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          BACKUP: ${{ inputs.backup }}
+          DOCS: ${{ inputs.docs }}
+          WRITE: ${{ inputs.write }}
+        run: |
+          if [ "$WRITE" = "true" ]; then
+            python firestore_restore.py "$BACKUP" --docs "$DOCS" --write
+          else
+            python firestore_restore.py "$BACKUP" --docs "$DOCS"
+          fi
+
+      # What was live just before the restore, so the restore can be undone.
+      - name: Keep the pre-restore copies
+        if: ${{ inputs.write }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: restore-safety
+          path: restore-safety-*.json
+          retention-days: 7

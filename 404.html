@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Page not found — Princess &amp; Paladin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/pp.css">
+<style>
+  /* GitHub Pages serves this for any address that isn't a page. Every link
+     here is absolute, because it can turn up at any depth. */
+  .nf{ max-width: 34rem; margin: 0 auto; text-align: center; }
+  .nf p{ margin: 0 0 14px; }
+  .nf .pp-muted{ font-style: italic; }
+  .nf-path{ font-family: var(--font-body); font-size: .9rem; color: var(--ink-soft); word-break: break-all; }
+  .nf-links{ display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 22px; }
+</style>
+</head>
+<body>
+
+<header class="pp-wrap pp-hero">
+  <div class="pp-emblem">
+    <!-- Tiara -->
+    <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M8 44 L4 20 L20 32 L32 12 L44 32 L60 20 L56 44 Z" fill="#E87CA6" stroke="#9C7440" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M8 44 H56" stroke="#9C7440" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="32" cy="10" r="3.5" fill="#9C7440"/>
+      <circle cx="4" cy="18" r="3" fill="#9C7440"/>
+      <circle cx="60" cy="18" r="3" fill="#9C7440"/>
+    </svg>
+    <!-- Sword -->
+    <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <g transform="translate(16,0)">
+        <path d="M16 2 L20 6 L20 40 L16 46 L12 40 L12 6 Z" fill="#B23A3A" stroke="#7C1F2A" stroke-width="1.5" stroke-linejoin="round"/>
+        <rect x="6" y="40" width="20" height="5" rx="1.5" fill="#9C7440" stroke="#7C5B30" stroke-width="1.2"/>
+        <rect x="14" y="45" width="4" height="15" rx="1.5" fill="#7C1F2A"/>
+        <circle cx="16" cy="60" r="3.4" fill="#9C7440" stroke="#7C5B30" stroke-width="1.2"/>
+      </g>
+    </svg>
+  </div>
+  <nav class="pp-nav" aria-label="Main navigation">
+    <a href="/">Home</a>
+    <a href="/dannelore/">Princess</a>
+    <a href="/vmprman/">Paladin</a>
+    <a href="/castle/">Castle Keep</a>
+    <a href="/side-quests/">Side Quests</a>
+    <a href="/templates/">Templates</a>
+  </nav>
+  <h1 class="pp-title">Off the Map</h1>
+  <p class="pp-tagline">this page isn't in the kingdom</p>
+</header>
+
+<div class="pp-wrap">
+  <section class="pp-panel nf">
+    <p>There's nothing at this address. It may have moved, or the link has a typo.</p>
+    <p class="nf-path" id="nf-path"></p>
+    <div class="nf-links">
+      <a class="pp-btn" href="/">Back to Home</a>
+      <a class="pp-btn pp-btn-quiet" href="/templates/links/">Every page on the site</a>
+    </div>
+  </section>
+
+  <footer class="pp-footer">
+    <p class="pp-footer-flourish">♕ ───────── ⚔ ───────── ♕</p>
+    <p class="pp-footer-estab">Princess &amp; Paladin • Established 2021</p>
+  </footer>
+</div>
+
+<script>
+  document.getElementById('nf-path').textContent = location.pathname;
+</script>
+<script src="/assets/pp-nav.js" defer></script>
+</body>
+</html>

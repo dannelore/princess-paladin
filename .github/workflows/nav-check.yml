@@ -21,3 +21,6 @@ jobs:
 
       - name: Check pp-nav.js links resolve to real files
         run: python .github/scripts/check_nav_links.py
+
+      - name: Check every page keeps search engines out
+        run: python .github/scripts/check_noindex.py
