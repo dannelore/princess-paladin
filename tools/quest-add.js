@@ -161,8 +161,9 @@ function normalise(title){
 /* The log's tags and columns as plain values. The database only answers
    Danni's and Brendon's signed-in Google accounts, and this script has no
    sign-in, so when the live read is refused it falls back to the newest
-   daily backup in firestore_backups/ and says so: anything added since that
-   backup isn't in it. */
+   daily backup and says so: anything added since that backup isn't in it.
+   The backups live in the private princess-paladin-backups repo; this looks
+   for its checkout next to this one (or at PP_BACKUPS_DIR). */
 async function readLog(who){
   try{
     const { fields } = await readFields(who, ['tags', ...COLUMNS]);
@@ -171,9 +172,10 @@ async function readLog(who){
     return { data, source: 'live' };
   }catch(err){
     if(!/read failed \((401|403)\)/.test(String(err.message))) throw err;
-    const dir = path.join(__dirname, '..', 'firestore_backups');
+    const dir = process.env.PP_BACKUPS_DIR ||
+      path.join(__dirname, '..', '..', 'princess-paladin-backups', 'firestore_backups');
     const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => /^firestore-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort() : [];
-    if(!files.length) throw new Error('The live quest log needs a sign-in, and there is no backup in firestore_backups/ to read instead.');
+    if(!files.length) throw new Error(`The live quest log needs a sign-in, and there's no backup to read instead: no checkout of the private princess-paladin-backups repo at ${dir}.`);
     const backup = JSON.parse(fs.readFileSync(path.join(dir, files[files.length - 1]), 'utf8'));
     const doc = ((backup.collections || {}).questlog || {})[PEOPLE[who]];
     if(!doc || !doc.data) throw new Error(`No ${PEOPLE[who]} in ${files[files.length - 1]}.`);

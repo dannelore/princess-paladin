@@ -27,7 +27,10 @@ node tools/quest-add.js context
 That returns the tag list, what's already open in each column, and — the
 reason it comes first — the difficulties already sitting on those items.
 The live log needs a sign-in, so `source` will usually say it came from the
-newest daily backup in `firestore_backups/`. That's fine for tags and
+newest daily backup. Those live in the private `dannelore/princess-paladin-backups`
+repo, which `context` looks for next to this checkout: if it says there's no
+checkout, attach that repo to the session (add it, then clone it beside this
+one) and run `context` again. That's fine for tags and
 calibration; just remember anything added since that backup isn't in it,
 and say that something added today might be a duplicate you couldn't see.
 
@@ -114,9 +117,10 @@ again with the changes made, so there's still one thing to copy.
 
 ## When something goes wrong
 
-- *"The live quest log needs a sign-in, and there is no backup"* — there's
-  nothing to calibrate against. Say so; you can still tidy the list into
-  lines, rating everything Medium and leaving tags off.
+- *"…there's no backup to read instead"* — the private backups repo isn't
+  checked out here. Attach and clone it (see step 1). If that isn't
+  possible, say so; you can still tidy the list into lines, rating
+  everything Medium and leaving tags off.
 - If they paste and the board files something oddly (a tag showing in the
   title, a date missed), the shorthand didn't parse: check the line against
   `assets/pp-shorthand.js` and hand over a corrected block.
