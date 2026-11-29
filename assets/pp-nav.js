@@ -124,7 +124,10 @@ window.PPNav = (function(){
         ]},
 
         { name:'Cleaning Schedule', href:'/castle/cleaning-schedule.html', indexLabel:'Cleaning Schedule',
-          note:'Who does what, and when', pages:[] }
+          note:'Who does what, and when', pages:[] },
+
+        { name:'Skylight Events', href:'/castle/skylight.html', indexLabel:'Skylight Events',
+          note:'Send a list of events to the Skylight calendar', pages:[] }
       ]
     },
 
