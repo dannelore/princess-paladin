@@ -1,0 +1,31 @@
+// Princess & Paladin — Firestore security rules
+//
+// Only Danni's and Brendon's Google accounts can read or write anything.
+// The pages sign in with Google (see /assets/pp-firebase.js); the daily
+// backup and the restore workflow use a service account, which these rules
+// don't apply to.
+//
+// This copy has placeholders so the two addresses aren't published in this
+// public repo. The live rules, with the real addresses, are in the Firebase
+// console: Firestore Database -> Rules. Edit them there, keep this copy in
+// step, and keep the addresses lower-case.
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOneOfUs() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in [
+             'danni@example.com',
+             'brendon@example.com'
+           ];
+    }
+
+    match /{document=**} {
+      allow read, write: if isOneOfUs();
+    }
+  }
+}

@@ -158,24 +158,48 @@ function normalise(title){
 
 /* ---------- commands ---------- */
 
+/* The log's tags and columns as plain values. The database only answers
+   Danni's and Brendon's signed-in Google accounts, and this script has no
+   sign-in, so when the live read is refused it falls back to the newest
+   daily backup in firestore_backups/ and says so: anything added since that
+   backup isn't in it. */
+async function readLog(who){
+  try{
+    const { fields } = await readFields(who, ['tags', ...COLUMNS]);
+    const data = { tags: decode(fields.tags) };
+    COLUMNS.forEach(col => { data[col] = decode(fields[col]); });
+    return { data, source: 'live' };
+  }catch(err){
+    if(!/read failed \((401|403)\)/.test(String(err.message))) throw err;
+    const dir = path.join(__dirname, '..', 'firestore_backups');
+    const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => /^firestore-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort() : [];
+    if(!files.length) throw new Error('The live quest log needs a sign-in, and there is no backup in firestore_backups/ to read instead.');
+    const backup = JSON.parse(fs.readFileSync(path.join(dir, files[files.length - 1]), 'utf8'));
+    const doc = ((backup.collections || {}).questlog || {})[PEOPLE[who]];
+    if(!doc || !doc.data) throw new Error(`No ${PEOPLE[who]} in ${files[files.length - 1]}.`);
+    return { data: doc.data, source: `backup of ${files[files.length - 1].slice(10, 20)}: the live log needs a sign-in, so anything added since then isn't here` };
+  }
+}
+
 /* Everything Claude needs before it writes anything: the tag list to match
    against, what's already open (so it can skip duplicates), and — the point
    of it — the difficulties already on the board, so new items are rated the
    way this person rates things rather than on some generic scale. */
 async function cmdContext(opts){
-  const { fields } = await readFields(opts.who, ['tags', ...COLUMNS]);
-  const tags = decode(fields.tags) || [];
+  const { data, source } = await readLog(opts.who);
+  const tags = data.tags || [];
   const tagName = id => (tags.find(t => t.id === id) || {}).name || null;
 
   const out = {
     who: opts.who,
+    source,
     today: PPShorthand.dateKey(new Date()),
     tags: tags.map(t => ({ id:t.id, name:t.name, color:t.color })),
     shorthand: '!urgent|!high|!med|!low · *1–*5 or *easy|*hard|*gruelling · #tag · @today|@fri|@3d|@2w|@sep25|@2026-12-01',
     columns: {}
   };
   COLUMNS.forEach(col => {
-    const items = decode(fields[col]) || [];
+    const items = data[col] || [];
     const open = items.filter(t => !t.done);
     out.columns[col] = {
       open: open.length,
