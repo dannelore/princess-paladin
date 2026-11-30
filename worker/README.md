@@ -1,19 +1,25 @@
-# The paste helper
+# The paste helper (and the Discord inbox)
 
-A small Cloudflare Worker. The quest board sends it a pasted list; it asks
-Claude to turn that into quest-log shorthand and sends the lines back. The
-board drops them into the quick-add box, where you read them and press Enter —
-the same path as anything typed by hand.
+A small Cloudflare Worker with two jobs:
+
+- **Paste helper.** The quest board sends it a pasted list; it asks Claude to
+  turn that into quest-log shorthand and sends the lines back. The board drops
+  them into the quick-add box, where you read them and press Enter — the same
+  path as anything typed by hand.
+- **Discord inbox.** `/inbox Ring the florist back` in Discord drops a to-do
+  into your quest inbox. It waits there until you open quick add on the board,
+  tap it into the box and press Enter. [Setting that up](#the-discord-inbox)
+  is further down.
 
 It exists because the board is a static site. Anything the board ships is
 public, so it can't hold an API key. This is the one piece that can.
 
-**What it can and can't do.** It holds the key and talks to Claude. That's
-all. It can't read the quest log, can't write to it, and never touches
-Firestore — the board sends it only what Claude needs to tag and rate
-sensibly: your tag names, the titles and difficulties already on the board,
-and what's currently open. The worst a stolen token can do is spend API
-credit.
+**What it can and can't do.** It holds the key and talks to Claude, and it
+keeps the inbox's pile of text. That's all. It can't read the quest log,
+can't write to it, and never touches Firestore — the board sends it only what
+Claude needs to tag and rate sensibly: your tag names, the titles and
+difficulties already on the board, and what's currently open. The worst a
+stolen token can do is spend API credit, or read, add to or clear the inbox.
 
 ## Setting it up
 
@@ -79,16 +85,126 @@ well-specified task rather than a hard one.
 To change the token later, run `wrangler secret put PP_TOKEN` again, redeploy,
 and update Settings on each device.
 
+## The Discord inbox
+
+Send a to-do from anywhere in Discord — your DM with each other, a server, a
+DM with the app itself — and it lands in the quest inbox:
+
+| In Discord | Where it goes |
+| --- | --- |
+| `/inbox Ring the florist back !high @fri` | your inbox |
+| `/inbox task:Book the vet for:Brendon` | Brendon's inbox, and it says so in the chat |
+| `/inbox` with nothing after it | opens a box to paste a whole list, one per line |
+| Right-click a message (long-press on a phone) → **Apps** → **Add to quest inbox** | that message's text, into your inbox |
+
+Shorthand works in Discord exactly as in quick add. Only the replies to
+`/inbox` in your own inbox are private ("Only you can see this").
+
+On the board, the ✚ button shows how many are waiting. Open quick add and
+they're listed at the top: tap one (or **put them all in the box**) and it
+drops into the box, where you can change it or ✨ tidy it, then press Enter.
+Only once it's filed does it leave the inbox, and undo puts it back. ✕
+dismisses one without filing it. Bulleted and numbered lists from Discord come
+in as separate to-dos; an indented line stays a subtask.
+
+It shows on any device where **Settings → Paste helper** is filled in — the
+inbox uses the same worker and token.
+
+### Setting it up
+
+About ten minutes, once. You need the worker deployed already (above).
+
+**1. Make the Discord app.** Go to the
+[Discord Developer Portal](https://discord.com/developers/applications) →
+**New Application**. Call it something like *Quest Inbox* — that's the name
+you'll see next to its replies. On **General Information**, keep the tab
+open: you need the **Application ID** and the **Public Key** from it.
+
+**2. Give the worker the public key and your two Discord accounts.** To find
+a Discord user ID: Discord **Settings → Advanced → Developer Mode** on, then
+right-click a name → **Copy User ID**. Get both of yours.
+
+```bash
+cd worker
+npx wrangler secret put DISCORD_PUBLIC_KEY    # paste the Public Key
+npx wrangler secret put DISCORD_USERS         # e.g. 123456789012345678=danni,234567890123456789=brendon
+npx wrangler deploy
+```
+
+`DISCORD_USERS` is who's allowed to use it and whose inbox each person's
+`/inbox` lands in. Anyone else who somehow gets the command gets a polite no.
+This deploy also creates the inbox's storage (a Durable Object — see
+`wrangler.toml`); there's nothing to create by hand.
+
+**3. Point Discord at the worker.** Back on **General Information**, set
+**Interactions Endpoint URL** to your worker's URL with `/discord` on the end:
+
+```
+https://pp-paste-helper.<your-subdomain>.workers.dev/discord
+```
+
+Save. Discord checks it straight away; if it refuses, the public key is wrong
+or the deploy hasn't finished.
+
+**4. Register the commands.** On the **Bot** page, **Reset Token** and copy
+it. Then:
+
+```bash
+npm run register
+```
+
+It asks for the Application ID and the bot token. The token is used for that
+one call and not saved anywhere — the worker never has it. Run this again only
+if the commands in `src/discord.js` change.
+
+**5. Install it to your accounts.** On the **Installation** page, under
+**Installation Contexts**, tick **User Install**. Set **Install Link** to
+*Discord Provided Link*, and under **Default Install Settings → User
+Install**, make sure the scope is `applications.commands`. Copy the install
+link, open it, and choose **Add to My Apps**. Send the link to the other one
+of you to do the same.
+
+That's it: type `/inbox` in any chat.
+
+### What it costs
+
+Nothing. No Claude call is made when something arrives — it's stored as you
+typed it, and ✨ tidy on the board is the same paid call it always was.
+Cloudflare's free plan covers the Durable Object, and the board checks the
+inbox only when it opens, when you come back to it, and every two minutes
+while it's on screen.
+
+### Keeping it locked down
+
+- Every request to `/discord` must carry Discord's signature, checked
+  against `DISCORD_PUBLIC_KEY`. Anything else gets a 401 before it's read.
+- Only the Discord accounts in `DISCORD_USERS` can add anything. To change
+  them, `wrangler secret put DISCORD_USERS` again — no redeploy needed.
+- The board's side (`/inbox`) sits behind the same origin list and
+  `PP_TOKEN` as the paste helper.
+- Replies never ping anyone, whatever the text says (`@everyone` included).
+- Each inbox holds at most 100 things and each one at most 4,000 characters.
+
 ## Testing
 
 ```bash
 cd worker
 npm install
-node test.mjs
+npm test
 ```
 
-24 assertions against a stand-in for the Anthropic API — no real calls, no
-key needed, nothing spent. It covers the happy path, what does and doesn't
-get sent to Claude, every refusal (bad token, foreign origin, empty and
-oversized pastes), and the model misbehaving (wrong shape, refusal, rate
-limit, rejected key).
+No real calls, no key needed, nothing spent.
+
+- `test.mjs` — 24 assertions against a stand-in for the Anthropic API. It
+  covers the happy path, what does and doesn't get sent to Claude, every
+  refusal (bad token, foreign origin, empty and oversized pastes), and the
+  model misbehaving (wrong shape, refusal, rate limit, rejected key).
+- `test-inbox.mjs` — 56 assertions on the Discord inbox, with requests
+  signed by a real Ed25519 key made on the spot and the real inbox class over
+  stand-in storage. It covers forged and tampered requests, strangers, each
+  way in (`/inbox`, `for:`, the paste box, the message command), what's
+  stored and echoed back, and the board's list, remove and undo.
+
+`npx wrangler dev` runs the whole thing locally, inbox included, if you want
+to poke at it by hand (put the secrets in `worker/.dev.vars`, which git
+ignores).

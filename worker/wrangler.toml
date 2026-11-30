@@ -6,3 +6,14 @@ compatibility_flags = ["nodejs_compat"]
 
 # Secrets are NOT set here — they go in with `wrangler secret put`, so they
 # never land in the repo. See README.md.
+
+# The Discord inbox (src/inbox.js): one Durable Object holds what's waiting
+# for each of you. Nothing to create by hand — `wrangler deploy` sets it up
+# from these lines. SQLite-backed, which the free plan includes.
+[[durable_objects.bindings]]
+name = "INBOX"
+class_name = "Inbox"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Inbox"]
