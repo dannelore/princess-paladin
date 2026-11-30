@@ -5,11 +5,13 @@
    The small amount of encryption behind Holiday Quest's Plans and Gifts.
 
    WHY ENCRYPT AT ALL
-   The site is static and its Firestore data is copied into the repo every
-   night by .github/workflows/firestore-backup.yml. A password screen on its
-   own would hide nothing: the gift list would sit in plain text in
-   firestore_backups/ for anyone to read. So the private parts are stored
-   only as AES-GCM ciphertext, and the password is what makes the key.
+   The site is static, and until Nov 2026 its Firestore data was copied into
+   this public repo every night (the backups now go to a private repo, but
+   the old ones stay in this repo's history), and the database had no
+   sign-in. A password screen on its own would have hidden nothing: the gift
+   list would have sat in plain text for anyone to read. So the private
+   parts are stored only as AES-GCM ciphertext, and the password is what
+   makes the key. Both of you hold the passwords as well as the sign-in.
 
    HOW THE KEYS FIT TOGETHER
      shared key   one random key for Plans and the family-and-friends gifts.

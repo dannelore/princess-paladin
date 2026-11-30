@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
 <title>Meal Planner — Princess & Paladin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -157,6 +158,7 @@
     <button class="btn secondary" id="clearAllBtn">Clear All</button>
     <button class="btn secondary" id="viewWeekBtn">📄 View as Page</button>
     <button class="btn" id="doneBtn" title="Send this week's plan to Brendon on Discord">✅ Done</button>
+    <button class="btn secondary" id="skylightBtn" title="Put this week's lunches and dinners on the Skylight's Meals tab">📅 Send to Skylight</button>
     <p class="done-line"><span id="doneStatus" role="status"></span> <button type="button" class="lf-reset" id="discordSetupBtn">Discord setup</button></p>
   </div>
 
@@ -197,6 +199,7 @@
 
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <script src="/assets/pp-firebase.js"></script>
 <script src="/assets/pp-meals.js"></script>
 <script src="/assets/pp-shopping.js"></script>
@@ -1136,6 +1139,81 @@ doneBtn.addEventListener('click', async () => {
 });
 document.getElementById('discordSetupBtn').addEventListener('click', () => {
   if (askDiscordWebhook()) doneStatus.textContent = 'Discord webhook saved on this device.';
+});
+
+/* ============ SEND THE WEEK TO THE SKYLIGHT ============
+   Emails the week's lunches and dinners to the Skylight as a menu, and they
+   show up on its Meals tab. It goes through the same Google script as the
+   Skylight Events page (/castle/skylight.html; the script is
+   /tools/skylight-sender.gs), with the sender link saved in that page's
+   Settings on this device.
+
+   The Skylight adds whatever it's sent, so sending a week twice puts the
+   meals on twice. This device remembers the weeks it sent and asks first. */
+const SKYLIGHT_URL_KEY = 'pp-skylight-sender-url';   // same key as the Skylight Events page
+const SKYLIGHT_SENT_KEY = 'pp-skylight-menus-sent';
+const SKYLIGHT_URL_RE = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
+
+// The email the Skylight reads: a heading, then each day that has something
+// planned, with the full date so there's no guessing the year.
+function skylightMenuText(week){
+  const days = getWeekDays(week);
+  const auto = computeLunches(days).labels;
+  const blocks = [];
+  DAY_KEYS.forEach((k, i) => {
+    const day = days[k];
+    const lunch = day.lunch ? (day.lunch === 'SKIP' ? '' : lunchWords(day)) : (auto[i] === '—' ? '' : auto[i]);
+    const dinner = dinnerName(day);
+    if (!lunch && !dinner) return;
+    const date = new Date(addDays(week, i) + 'T00:00:00')
+      .toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+    blocks.push([date, lunch && 'Lunch: ' + lunch, dinner && 'Dinner: ' + dinner].filter(Boolean).join('\n'));
+  });
+  if (!blocks.length) return '';
+  const start = new Date(week + 'T00:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  return 'Menu for the week of ' + start + '\n\n' + blocks.join('\n\n');
+}
+function skylightSentWeeks(){
+  try { return JSON.parse(localStorage.getItem(SKYLIGHT_SENT_KEY)) || []; } catch(e){ return []; }
+}
+
+const skylightBtn = document.getElementById('skylightBtn');
+skylightBtn.addEventListener('click', async () => {
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // save a box still being typed in
+  const week = currentWeek;
+
+  let url = '';
+  try { url = localStorage.getItem(SKYLIGHT_URL_KEY) || ''; } catch(e){}
+  if (!SKYLIGHT_URL_RE.test(url)){
+    doneStatus.innerHTML = 'The Skylight isn\'t set up on this device yet. Add the sender link in Settings on <a href="/castle/skylight.html">Skylight Events</a>.';
+    return;
+  }
+  const text = skylightMenuText(week);
+  if (!text){ doneStatus.textContent = 'Nothing is planned this week yet.'; return; }
+  if (skylightSentWeeks().includes(week)
+      && !confirm('This week already went to the Skylight. Sending it again puts the meals on twice. Send anyway?')) return;
+
+  skylightBtn.disabled = true;
+  doneStatus.textContent = 'Sending to the Skylight…';
+  try {
+    // text/plain keeps the browser from asking Google's permission first
+    // (a "preflight"), which Apps Script doesn't answer.
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ kind: 'menu', text })
+    }).catch(() => { throw new Error('Couldn\'t reach the sender. Check your connection.'); });
+    const reply = await res.json().catch(() => { throw new Error('The sender answered oddly. Check the link in Settings on Skylight Events.'); });
+    if (!reply || !reply.ok) throw new Error((reply && reply.error) || 'The sender said no.');
+
+    const sent = skylightSentWeeks().filter(w => w !== week);
+    sent.push(week);
+    try { localStorage.setItem(SKYLIGHT_SENT_KEY, JSON.stringify(sent.slice(-26))); } catch(e){}
+    doneStatus.textContent = `Sent to the Skylight ✓ (${fmtLabel(week)}). The meals should show up in a few minutes.`;
+  } catch (err) {
+    doneStatus.textContent = 'Didn\'t send to the Skylight. ' + err.message;
+  }
+  skylightBtn.disabled = false;
 });
 
 function render(){ renderWeekPanel(); renderPantryRail(); renderPantryList(); renderShopList(); }

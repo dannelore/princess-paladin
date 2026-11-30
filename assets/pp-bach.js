@@ -128,7 +128,8 @@ function startFirebase(){
     // exist" from its empty local cache on a flaky connection, and this
     // used to answer that by re-seeding — which on 2026-09-28 overwrote
     // the real guest list with the original six starter guests. Restore
-    // from firestore_backups/ instead if the doc is ever genuinely gone.
+    // a backup instead if the doc is ever genuinely gone (the Restore
+    // Firestore workflow in the private princess-paladin-backups repo).
     if(onStateChange) onStateChange();
   }, err => console.error("Bach sync failed:", err));
 }

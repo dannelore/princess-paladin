@@ -5,7 +5,8 @@
   "scripts": {
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
-    "test": "node test.mjs && node test-calendar.mjs"
+    "register": "node register-commands.mjs",
+    "test": "node test.mjs && node test-inbox.mjs && node test-calendar.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.70.1",

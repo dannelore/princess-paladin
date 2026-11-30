@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Skylight Events — princessandpaladin.com</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/pp.css">
+<link rel="stylesheet" href="/assets/themes/castle.css">
+<style>
+  /* Skylight Events: pick whose events they are, type them or attach a
+     file, press Send.
+
+     The page doesn't email anything itself. It posts to a small Google
+     script that lives in the p&p Gmail account (/tools/skylight-sender.gs,
+     with the setup steps), and that script emails the Skylight. The
+     Skylight reads the email and adds the events: the subject line is the
+     profile names, which is how it knows whose they are.
+
+     The script's link is the key to it, so it's kept in this browser
+     (localStorage), never in the site's code. Paste it into Settings once
+     on each device. */
+  .sk-intro{
+    text-align: center;
+    color: var(--ink-soft);
+    margin: -4px 0 20px;
+  }
+  .sk-panel{ padding: 24px 26px; margin-bottom: var(--gap); }
+  .sk-step + .sk-step{ margin-top: 22px; }
+  .sk-step h3{ font-size: 1.3rem; margin: 0 0 10px; }
+
+  .sk-who .pp-chip input{ position: absolute; opacity: 0; pointer-events: none; }
+  .sk-who .pp-chip{ position: relative; }
+  .sk-who .pp-chip:focus-within{ outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sk-goes{ margin: 8px 0 0; font-size: .88rem; color: var(--ink-soft); min-height: 1.3em; }
+
+  .sk-step textarea{ min-height: 130px; }
+
+  .sk-files{ list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .sk-files li{
+    display: flex; align-items: center; gap: 10px;
+    padding: 6px 6px 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--white);
+    font-size: .9rem;
+  }
+  .sk-files .sk-size{ color: var(--ink-soft); font-size: .8rem; margin-left: auto; }
+  .sk-files button{
+    border: 0; background: none; cursor: pointer;
+    color: var(--ink-soft); font-size: 1.15rem; line-height: 1; padding: 2px 8px;
+  }
+  .sk-files button:hover, .sk-files button:focus-visible{ color: var(--blade); }
+
+  .sk-send{ display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 24px; }
+  .sk-send .pp-btn[disabled]{ opacity: .45; cursor: default; transform: none; }
+  .sk-status{ margin: 0; font-size: .95rem; }
+  .sk-status.is-ok{ color: var(--sage-deep); }
+  .sk-status.is-bad{ color: var(--blade); }
+
+  .sk-settings > summary{ cursor: pointer; font-family: var(--font-serif); font-size: 1.2rem; font-weight: 600; }
+  .sk-settings[open] > summary{ margin-bottom: 12px; }
+  .sk-missing{ margin: 0 0 16px; color: var(--blade); font-size: .92rem; }
+
+  @media (max-width: 560px){
+    .sk-panel{ padding: 18px 16px; }
+  }
+</style>
+</head>
+<body class="pp-castle">
+
+<header class="pp-wrap pp-hero">
+  <div class="pp-emblem">
+    <!-- Tiara -->
+    <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M8 44 L4 20 L20 32 L32 12 L44 32 L60 20 L56 44 Z" fill="#E87CA6" stroke="#9C7440" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M8 44 H56" stroke="#9C7440" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="32" cy="10" r="3.5" fill="#9C7440"/>
+      <circle cx="4" cy="18" r="3" fill="#9C7440"/>
+      <circle cx="60" cy="18" r="3" fill="#9C7440"/>
+    </svg>
+    <!-- Sword -->
+    <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <g transform="translate(16,0)">
+        <path d="M16 2 L20 6 L20 40 L16 46 L12 40 L12 6 Z" fill="#B23A3A" stroke="#7C1F2A" stroke-width="1.5" stroke-linejoin="round"/>
+        <rect x="6" y="40" width="20" height="5" rx="1.5" fill="#9C7440" stroke="#7C5B30" stroke-width="1.2"/>
+        <rect x="14" y="45" width="4" height="15" rx="1.5" fill="#7C1F2A"/>
+        <circle cx="16" cy="60" r="3.4" fill="#9C7440" stroke="#7C5B30" stroke-width="1.2"/>
+      </g>
+    </svg>
+  </div>
+  <nav class="pp-nav" aria-label="Main navigation">
+    <a href="/">Home</a>
+    <a href="/dannelore/">Princess</a>
+    <a href="/vmprman/">Paladin</a>
+    <a href="/castle/" aria-current="page">Castle Keep</a>
+    <a href="/side-quests/">Side Quests</a>
+    <a href="/templates/">Templates</a>
+  </nav>
+  <h1 class="pp-title">Princess &amp; Paladin</h1>
+  <p class="pp-tagline">where creativity and chaos meet organization and overthinking</p>
+</header>
+
+<main class="pp-wrap">
+
+  <div class="pp-page-title">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="16" rx="2"/>
+      <path d="M3 10h18M8 3v4M16 3v4"/>
+      <path d="M8 14h2M14 14h2M8 17.5h2"/>
+    </svg>
+    <h2>Skylight Events</h2>
+  </div>
+
+  <p class="sk-intro">Send events to the Skylight calendar.</p>
+
+  <form class="pp-panel sk-panel" id="form" novalidate>
+    <p class="sk-missing" id="missing" hidden>Not set up on this device yet. Add the sender link in <a href="#settings" id="openSettings">Settings</a> below.</p>
+
+    <fieldset class="sk-step" style="border:0;margin:0;padding:0;">
+      <legend><h3 style="margin:0 0 10px;">Whose events?</h3></legend>
+      <div class="pp-chip-group sk-who" id="who"></div>
+      <p class="sk-goes" id="goes"></p>
+    </fieldset>
+
+    <div class="sk-step pp-field">
+      <h3><label for="text" style="font:inherit;letter-spacing:0;text-transform:none;color:inherit;">Type them</label></h3>
+      <textarea id="text" placeholder="Dentist, Friday Dec 5, 3:30 to 4:30&#10;Soccer, Saturday Dec 6 at 9am"></textarea>
+      <span class="pp-hint">Put the date on each one.</span>
+    </div>
+
+    <div class="sk-step">
+      <h3>Or attach a file</h3>
+      <input type="file" id="file" accept=".pdf,image/*,.csv,.xls,.xlsx" multiple hidden>
+      <button type="button" class="pp-btn pp-btn-quiet" id="pick">Choose a PDF or photo</button>
+      <ul class="sk-files" id="files"></ul>
+    </div>
+
+    <div class="sk-step pp-field">
+      <h3><label for="where" style="font:inherit;letter-spacing:0;text-transform:none;color:inherit;">Where?</label></h3>
+      <input id="where" type="text" autocomplete="off" placeholder="Optional, an address or place">
+      <span class="pp-hint">Goes on every event in this send. Leave it empty if they're in different places.</span>
+    </div>
+
+    <div class="sk-send">
+      <button type="submit" class="pp-btn" id="send" disabled>Send to Skylight</button>
+      <p class="sk-status" id="status" role="status" aria-live="polite"></p>
+    </div>
+  </form>
+
+  <details class="pp-panel sk-panel sk-settings" id="settings">
+    <summary>Settings</summary>
+    <div class="pp-field">
+      <label for="url">Sender link</label>
+      <input id="url" type="url" autocomplete="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
+      <span class="pp-hint">The web app link from the Google script in the p&amp;p Gmail. Saved on this device only.</span>
+    </div>
+  </details>
+
+</main>
+
+<footer class="pp-wrap pp-footer">
+  <p class="pp-footer-flourish">♕ ───────── ⚔ ───────── ♕</p>
+  <p class="pp-footer-estab">Princess &amp; Paladin • Established 2021</p>
+  <span id="updated"></span>
+</footer>
+
+<script>
+  document.getElementById('updated').textContent = 'last updated ' + new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+</script>
+
+<script>
+(function(){
+  'use strict';
+
+  /* Each choice, and the Skylight profiles it puts the events on. These
+     names go in the email's subject, so they must match the profiles on
+     the Skylight exactly — and the PROFILES list in skylight-sender.gs. */
+  var WHO = {
+    Danni:   ['Danni'],
+    Brendon: ['Brendon'],
+    Lilli:   ['Lilli'],
+    Lucas:   ['Lucas'],
+    Couple:  ['Danni', 'Brendon'],
+    Kiddos:  ['Lilli', 'Lucas'],
+    Family:  ['Danni', 'Brendon', 'Lilli', 'Lucas']
+  };
+
+  var URL_KEY   = 'pp-skylight-sender-url';
+  var MAX_BYTES = 10 * 1024 * 1024;   // all the files together
+  var MAX_FILES = 5;
+
+  function $(id){ return document.getElementById(id); }
+  function el(tag, cls, text){
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  var who = '';
+  var files = [];
+  var sending = false;
+
+  /* ---------------- settings ---------------- */
+  function senderUrl(){ try { return localStorage.getItem(URL_KEY) || ''; } catch(e){ return ''; } }
+  function looksRight(url){ return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url); }
+
+  $('url').value = senderUrl();
+  $('url').addEventListener('input', function(){
+    try { localStorage.setItem(URL_KEY, this.value.trim()); } catch(e){}
+    refresh();
+  });
+  $('openSettings').addEventListener('click', function(){ $('settings').open = true; });
+  if (!senderUrl()) $('settings').open = true;
+
+  /* ---------------- whose events ---------------- */
+  Object.keys(WHO).forEach(function(name){
+    var label = el('label', 'pp-chip');
+    var input = el('input');
+    input.type = 'radio';
+    input.name = 'who';
+    input.value = name;
+    input.addEventListener('change', function(){ who = name; refresh(); });
+    label.appendChild(input);
+    label.appendChild(document.createTextNode(name));
+    $('who').appendChild(label);
+  });
+
+  /* ---------------- files ---------------- */
+  function sizeOf(bytes){
+    return bytes < 1024 * 1024 ? Math.max(1, Math.round(bytes / 1024)) + ' KB'
+      : (bytes / 1024 / 1024).toFixed(1) + ' MB';
+  }
+  function drawFiles(){
+    var ul = $('files');
+    ul.innerHTML = '';
+    files.forEach(function(f, i){
+      var li = el('li');
+      li.appendChild(el('span', '', f.name));
+      li.appendChild(el('span', 'sk-size', sizeOf(f.size)));
+      var x = el('button', '', '×');
+      x.type = 'button';
+      x.setAttribute('aria-label', 'Remove ' + f.name);
+      x.addEventListener('click', function(){ files.splice(i, 1); drawFiles(); refresh(); });
+      li.appendChild(x);
+      ul.appendChild(li);
+    });
+  }
+  $('pick').addEventListener('click', function(){ $('file').click(); });
+  $('file').addEventListener('change', function(){
+    Array.prototype.forEach.call(this.files, function(f){ files.push(f); });
+    this.value = '';
+    drawFiles(); refresh();
+  });
+
+  /* ---------------- what's ready ---------------- */
+  function problem(){
+    var total = files.reduce(function(n, f){ return n + f.size; }, 0);
+    if (files.length > MAX_FILES) return 'That\'s more than ' + MAX_FILES + ' files. Send them in two goes.';
+    if (total > MAX_BYTES) return 'The files are too big to send. Keep them under 10 MB together.';
+    return '';
+  }
+  function ready(){
+    return !!who && (!!$('text').value.trim() || files.length > 0) && !problem() && looksRight(senderUrl());
+  }
+
+  function status(text, kind){
+    var s = $('status');
+    s.textContent = text || '';
+    s.className = 'sk-status' + (kind ? ' is-' + kind : '');
+  }
+
+  function refresh(){
+    var url = senderUrl();
+    $('missing').hidden = looksRight(url);
+    $('goes').textContent = who && WHO[who].length > 1 ? 'Goes on ' + WHO[who].join(', ') + '.' : '';
+    $('send').disabled = sending || !ready();
+    /* A file problem shows while it lasts and goes when it's fixed. Errors
+       from sending stay put until the next try. */
+    var p = problem();
+    if (p){ status(p, 'bad'); fileProblemShown = true; }
+    else if (fileProblemShown){ status(''); fileProblemShown = false; }
+  }
+  var fileProblemShown = false;
+  $('text').addEventListener('input', function(){
+    if ($('status').classList.contains('is-ok')) status('');
+    refresh();
+  });
+
+  /* ---------------- sending ---------------- */
+  function readFile(f){
+    return new Promise(function(resolve, reject){
+      var r = new FileReader();
+      r.onload = function(){
+        var s = String(r.result);
+        resolve({ name: f.name, type: f.type || 'application/octet-stream', data: s.slice(s.indexOf(',') + 1) });
+      };
+      r.onerror = function(){ reject(new Error('Couldn\'t read ' + f.name + '.')); };
+      r.readAsDataURL(f);
+    });
+  }
+
+  $('form').addEventListener('submit', function(ev){
+    ev.preventDefault();
+    if (!ready() || sending) return;
+    sending = true;
+    refresh();
+    status('Sending…');
+
+    /* The Skylight reads the email like a person would, so the place just
+       goes on its own line under the events. */
+    var text = $('text').value.trim();
+    var where = $('where').value.trim();
+    if (where){
+      text = (text || 'The events are in the attached file.') + '\n\nLocation for every event: ' + where;
+    }
+
+    Promise.all(files.map(readFile)).then(function(encoded){
+      /* text/plain keeps the browser from asking Google's permission
+         first (a "preflight"), which Apps Script doesn't answer. */
+      return fetch(senderUrl(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ profiles: WHO[who], text: text, files: encoded })
+      }).catch(function(){
+        throw new Error('Couldn\'t reach the sender. Check your connection, and the link in Settings.');
+      });
+    }).then(function(res){
+      return res.json().catch(function(){
+        throw new Error('The sender answered oddly. Check the link in Settings.');
+      });
+    }).then(function(reply){
+      if (!reply || !reply.ok) throw new Error((reply && reply.error) || 'The sender said no.');
+      var sentFor = who;
+      who = '';
+      files = [];
+      $('text').value = '';
+      $('where').value = '';
+      document.querySelectorAll('input[name="who"]').forEach(function(r){ r.checked = false; });
+      paintChips();
+      drawFiles();
+      status('Sent for ' + sentFor + '. It should show up on the Skylight in a few minutes.', 'ok');
+    }).catch(function(err){
+      status('Didn\'t send. ' + err.message, 'bad');
+    }).then(function(){
+      sending = false;
+      refresh();
+    });
+  });
+
+  /* The chips are real radio buttons, so arrow keys and screen readers
+     work; this just paints the picked one. */
+  function paintChips(){
+    $('who').querySelectorAll('.pp-chip').forEach(function(c){
+      c.classList.toggle('checked', c.querySelector('input').checked);
+    });
+  }
+  $('who').addEventListener('change', paintChips);
+
+  refresh();
+})();
+</script>
+
+<script src="/assets/pp-nav.js" defer></script>
+</body>
+</html>
