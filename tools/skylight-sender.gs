@@ -8,6 +8,10 @@
    that's how the Skylight knows whose they are. The Skylight's
    confirmation emails come back to the p&p Gmail.
 
+   The Meal Planner (/castle/meal-planner.html) uses it too, to send a
+   week's lunches and dinners as a menu (kind: 'menu'). A menu isn't
+   anyone's in particular, so it goes with an empty subject.
+
    SETTING IT UP (once)
    1. Signed in to the p&p Gmail, go to script.google.com → New project.
    2. Delete what's in Code.gs and paste in this whole file.
@@ -40,9 +44,10 @@ var MAX_FILES = 5;
 function doPost(e) {
   try {
     var req = JSON.parse(e.postData.contents);
+    var isMenu = req.kind === 'menu';
 
     var names = (req.profiles || []).filter(function (n) { return PROFILES.indexOf(n) >= 0; });
-    if (!names.length) return reply({ ok: false, error: 'Pick whose events they are.' });
+    if (!isMenu && !names.length) return reply({ ok: false, error: 'Pick whose events they are.' });
 
     var text = String(req.text || '').trim().slice(0, 20000);
 
@@ -55,11 +60,13 @@ function doPost(e) {
     });
     if (total > MAX_BYTES) return reply({ ok: false, error: 'The files are too big. Keep them under 10 MB together.' });
 
-    if (!text && !attachments.length) return reply({ ok: false, error: 'Type some events or attach a file.' });
+    if (!text && !attachments.length) {
+      return reply({ ok: false, error: isMenu ? 'There are no meals to send.' : 'Type some events or attach a file.' });
+    }
 
     MailApp.sendEmail({
       to: SKYLIGHT_ADDRESS,
-      subject: names.join(', '),
+      subject: isMenu ? '' : names.join(', '),
       body: text || 'The events are in the attached file.',
       attachments: attachments,
       name: 'Princess & Paladin'
