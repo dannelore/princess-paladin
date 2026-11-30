@@ -9,20 +9,25 @@
    drops them into the quick-add box, where they go through exactly the same
    review-and-add path as anything typed by hand.
 
-   It also keeps the Discord inbox: /discord takes to-dos sent from Discord
-   and holds them (discord.js, inbox.js), and /inbox lets the board collect
-   them. They wait there as plain text until filed through the quick-add box.
+   It has two other jobs, each with its own way in:
+   - the Discord inbox: /discord takes to-dos sent from Discord and holds
+     them (discord.js, inbox.js), and /inbox lets the board collect them.
+     They wait there as plain text until filed through the quick-add box.
+   - the calendar feeds under /cal/ (calendar.js), which put due quests and
+     the meal plan on a Skylight. Those only ever read, and sit behind their
+     own token.
 
-   Neither job reads or writes the quest log, and it never sees Firestore —
-   the board keeps all of that to itself and only sends the few lines of
-   context Claude needs to tag and rate sensibly. The worst a stolen token
-   can do is spend API credit or meddle with the inbox's pile of text.
+   The paste helper and the inbox never see Firestore — the board keeps all
+   of that to itself and only sends the few lines of context Claude needs to
+   tag and rate sensibly. The worst a stolen PP_TOKEN can do is spend API
+   credit or meddle with the inbox's pile of text.
 
    Deploying it, and what it costs to run: see worker/README.md.
    ========================================================================== */
 
 import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
+import { calendarResponse } from './calendar.js';
 import { handleDiscord } from './discord.js';
 import { PEOPLE, inboxCall } from './inbox.js';
 
@@ -176,11 +181,16 @@ async function inboxApi(request, env, origin, path){
 
 export default {
   async fetch(request, env){
-    const path = new URL(request.url).pathname.replace(/\/+$/, '') || '/';
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/\/+$/, '') || '/';
 
     /* Discord signs its own requests and has no Origin or token; it is
        checked on its own terms in discord.js. */
     if(path === '/discord') return handleDiscord(request, env);
+
+    /* Calendar apps fetch these with a plain GET and no Origin, so they're
+       sorted out before any of the paste helper's checks. */
+    if(url.pathname.startsWith('/cal/')) return calendarResponse(request, env, url);
 
     const origin = request.headers.get('Origin') || '';
     const isInbox = path === '/inbox' || path.startsWith('/inbox/');

@@ -1,6 +1,6 @@
-# The paste helper (and the Discord inbox)
+# The worker: paste helper, Discord inbox, Skylight calendar
 
-A small Cloudflare Worker with two jobs:
+A small Cloudflare Worker with three jobs:
 
 - **Paste helper.** The quest board sends it a pasted list; it asks Claude to
   turn that into quest-log shorthand and sends the lines back. The board drops
@@ -10,16 +10,23 @@ A small Cloudflare Worker with two jobs:
   into your quest inbox. It waits there until you open quick add on the board,
   tap it into the box and press Enter. [Setting that up](#the-discord-inbox)
   is further down.
+- **Calendar feeds.** Links a Skylight can subscribe to, with due quests and
+  the meal plan on them. [Turning those on](#the-calendar-feed-skylight) is
+  further down too.
 
 It exists because the board is a static site. Anything the board ships is
 public, so it can't hold an API key. This is the one piece that can.
 
-**What it can and can't do.** It holds the key and talks to Claude, and it
-keeps the inbox's pile of text. That's all. It can't read the quest log,
-can't write to it, and never touches Firestore — the board sends it only what
-Claude needs to tag and rate sensibly: your tag names, the titles and
-difficulties already on the board, and what's currently open. The worst a
-stolen token can do is spend API credit, or read, add to or clear the inbox.
+**What it can and can't do.** For pastes, it holds the key and talks to
+Claude, and that's all: the board sends only what Claude needs to tag and rate
+sensibly — your tag names, the titles and difficulties already on the board,
+and what's currently open. The inbox is a pile of plain text the worker keeps
+until the board collects it. Neither touches Firestore, so the worst a stolen
+`PP_TOKEN` can do is spend API credit, or read, add to or clear the inbox.
+
+The [calendar feeds](#the-calendar-feed-skylight) are the one part that
+looks at the quest log and meal plan. They sign in as their own account,
+which the database rules let read three named documents and never write.
 
 ## Setting it up
 
@@ -84,6 +91,110 @@ well-specified task rather than a hard one.
 
 To change the token later, run `wrangler secret put PP_TOKEN` again, redeploy,
 and update Settings on each device.
+
+## The calendar feed (Skylight)
+
+The worker also serves calendar links that a Skylight (or Google Calendar, or
+anything else that subscribes to a calendar URL) can show:
+
+| Link ends in   | What's on it |
+| -------------- | ------------ |
+| `danni.ics`    | Danni's open to-dos and projects that have a due date |
+| `brendon.ics`  | Brendon's, the same |
+| `meals.ics`    | Lunch and dinner from the meal plan, two weeks back to eight ahead |
+
+Everything is an all-day event on its date. A quest drops off the calendar
+once it's ticked off. An overdue one stays on its due date rather than
+following you to today. Dailies are left out, or the calendar would be nothing
+but habits. Lunches are worked out exactly as the home page does it, leftovers
+and all, because the worker uses the site's own `/assets/pp-meals.js`.
+
+### Turning it on
+
+The database only answers signed-in accounts, so the calendar gets one of
+its own: a Firebase account that can read the two quest logs and the meal
+plan, and nothing else. About ten minutes, once, mostly in the
+[Firebase console](https://console.firebase.google.com/) (project
+*princess-paladin*).
+
+**1. Switch on email/password sign-in.** **Authentication → Sign-in method →
+Add new provider → Email/Password**. Turn on the first switch only (not
+"Email link") and Save. The site keeps signing you in with Google; this is
+only for the calendar's account.
+
+**2. Make the calendar's account.** Make it a long random password first:
+
+```bash
+openssl rand -base64 30
+```
+
+Then **Authentication → Users → Add user**. The email can be made up — say
+`skylight-calendar@princessandpaladin.com`; nothing is ever sent to it — and
+paste that password. Once it's added, copy its **User UID** from the list.
+
+**3. Let it read, and only read.** **Firestore Database → Rules**. Paste in
+the calendar's lines from [`/firestore.rules`](../firestore.rules) — the
+`isCalendar()` function and the two `match` blocks under it — inside the
+`match /databases/{database}/documents { … }` block, next to the rule that's
+already there. Put the real UID where it says `CALENDAR-ACCOUNT-UID`, then
+**Publish**. Those lines name the three documents it may open; it can't
+write, can't list, and can't open anything else.
+
+**4. Stop strangers making accounts (recommended).** If your console has
+**Authentication → Settings → User actions**, untick **Enable create
+(sign-up)** and Save. Not strictly needed — an account someone else made
+would get nothing from the rules — but it keeps the account list to the
+three of you.
+
+**5. Give the worker the account and a calendar token.** The calendar token
+goes in the links you give Skylight, so it's kept apart from `PP_TOKEN`, and
+changing it only breaks the calendar:
+
+```bash
+openssl rand -hex 24                         # for CAL_TOKEN
+npx wrangler secret put CAL_TOKEN            # paste that string
+npx wrangler secret put CAL_BOT_EMAIL        # the made-up email from step 2
+npx wrangler secret put CAL_BOT_PASSWORD     # the password from step 2
+npx wrangler deploy
+```
+
+Until `CAL_TOKEN` is set, every calendar link is a 404. If a link with the
+right token shows an error instead of a calendar, open it in a browser: it
+says which step isn't finished (the account isn't on the worker, the password
+was refused, sign-in is switched off, or the rules don't name the account).
+
+### Putting it on the Skylight
+
+1. On the quest board, **Settings → Calendar for Skylight**. Paste the
+   `CAL_TOKEN` string and press Save. (It uses the worker URL from the paste
+   helper settings just above, so set that up first.) Copy the link you want.
+   To get Brendon's, open his board (`?who=brendon`) and do the same there.
+2. In the Skylight app: **Calendar → Sync a New Calendar → Calendar URL**.
+   Paste the link and tap **Sync Calendar URL**. Do this once per link: quests
+   and meals as separate calendars means each gets its own colour on the
+   frame.
+
+If you'd rather build the link by hand, it's
+`https://pp-paste-helper.<your-subdomain>.workers.dev/cal/<CAL_TOKEN>/danni.ics`.
+
+Skylight checks the link on its own schedule, so a change on the board can take
+a while to appear on the frame. The feed asks to be checked hourly, but it's
+the calendar app that decides.
+
+### Who can see it
+
+Anyone holding a calendar link can read what's on it: quest titles, subtasks,
+tags, and meals. Treat the link like a password. To cut off an old link, put in
+a new `CAL_TOKEN`, redeploy, and re-add the new link on the Skylight.
+
+The worker signs in as the calendar's account and reads Firestore through
+its REST API, asking only for the fields it shows (`todos`, `projects`,
+`tags`; `mealplan`, `recipes`). The rules let that account open those three
+documents and nothing else, so if `CAL_BOT_PASSWORD` ever leaked, it would
+show no more than a calendar link does: it can't change anything, and it
+can't see anything outside those documents. To shut it off, disable the
+account (**Authentication → Users**) or change its password and put the new
+one in with `wrangler secret put CAL_BOT_PASSWORD`.
 
 ## The Discord inbox
 
@@ -193,18 +304,26 @@ npm install
 npm test
 ```
 
-No real calls, no key needed, nothing spent.
+Three files, all against stand-ins: no real calls, no key needed, nothing
+spent.
 
-- `test.mjs` — 24 assertions against a stand-in for the Anthropic API. It
-  covers the happy path, what does and doesn't get sent to Claude, every
-  refusal (bad token, foreign origin, empty and oversized pastes), and the
-  model misbehaving (wrong shape, refusal, rate limit, rejected key).
-- `test-inbox.mjs` — 56 assertions on the Discord inbox, with requests
-  signed by a real Ed25519 key made on the spot and the real inbox class over
-  stand-in storage. It covers forged and tampered requests, strangers, each
+- `test.mjs`: 24 assertions on the paste helper against a fake Anthropic
+  API. They cover the happy path, what does and doesn't get sent to Claude,
+  every refusal (bad token, foreign origin, empty and oversized pastes), and
+  the model misbehaving (wrong shape, refusal, rate limit, rejected key).
+- `test-inbox.mjs`: 56 assertions on the Discord inbox, with requests signed
+  by a real Ed25519 key made on the spot and the real inbox class over
+  stand-in storage. They cover forged and tampered requests, strangers, each
   way in (`/inbox`, `for:`, the paste box, the message command), what's
   stored and echoed back, and the board's list, remove and undo.
+- `test-calendar.mjs`: 57 assertions on the calendar feeds against a fake
+  Firestore that, like the real rules, turns away reads without a signed-in
+  token, and a fake Firebase sign-in. They cover who gets in (no token set,
+  wrong token, the paste token, unknown feeds), what makes it onto each
+  calendar and what doesn't, escaping and line folding, the meal plan's
+  leftover lunches, Firestore being down or a log missing, and the
+  calendar's account: signing in once and reusing it, each way sign-in or
+  the rules can go wrong, and a token cut off early or about to run out.
 
-`npx wrangler dev` runs the whole thing locally, inbox included, if you want
-to poke at it by hand (put the secrets in `worker/.dev.vars`, which git
-ignores).
+`npx wrangler dev` runs the whole thing locally if you want to poke at it by
+hand (put the secrets in `worker/.dev.vars`, which git ignores).
