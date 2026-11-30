@@ -25,7 +25,8 @@ until the board collects it. Neither touches Firestore, so the worst a stolen
 `PP_TOKEN` can do is spend API credit, or read, add to or clear the inbox.
 
 The [calendar feeds](#the-calendar-feed-skylight) are the one part that
-looks at the quest log and meal plan. They only ever *read*, and never write.
+looks at the quest log and meal plan. They sign in as their own account,
+which the database rules let read three named documents and never write.
 
 ## Setting it up
 
@@ -110,16 +111,57 @@ and all, because the worker uses the site's own `/assets/pp-meals.js`.
 
 ### Turning it on
 
-Make a second secret just for the calendar. Skylight will hold this link, so
-it's kept apart from `PP_TOKEN`, and changing it only breaks the calendar:
+The database only answers signed-in accounts, so the calendar gets one of
+its own: a Firebase account that can read the two quest logs and the meal
+plan, and nothing else. About ten minutes, once, mostly in the
+[Firebase console](https://console.firebase.google.com/) (project
+*princess-paladin*).
+
+**1. Switch on email/password sign-in.** **Authentication → Sign-in method →
+Add new provider → Email/Password**. Turn on the first switch only (not
+"Email link") and Save. The site keeps signing you in with Google; this is
+only for the calendar's account.
+
+**2. Make the calendar's account.** Make it a long random password first:
 
 ```bash
-openssl rand -hex 24
-npx wrangler secret put CAL_TOKEN     # paste that string when prompted
+openssl rand -base64 30
+```
+
+Then **Authentication → Users → Add user**. The email can be made up — say
+`skylight-calendar@princessandpaladin.com`; nothing is ever sent to it — and
+paste that password. Once it's added, copy its **User UID** from the list.
+
+**3. Let it read, and only read.** **Firestore Database → Rules**. Paste in
+the calendar's lines from [`/firestore.rules`](../firestore.rules) — the
+`isCalendar()` function and the two `match` blocks under it — inside the
+`match /databases/{database}/documents { … }` block, next to the rule that's
+already there. Put the real UID where it says `CALENDAR-ACCOUNT-UID`, then
+**Publish**. Those lines name the three documents it may open; it can't
+write, can't list, and can't open anything else.
+
+**4. Stop strangers making accounts (recommended).** If your console has
+**Authentication → Settings → User actions**, untick **Enable create
+(sign-up)** and Save. Not strictly needed — an account someone else made
+would get nothing from the rules — but it keeps the account list to the
+three of you.
+
+**5. Give the worker the account and a calendar token.** The calendar token
+goes in the links you give Skylight, so it's kept apart from `PP_TOKEN`, and
+changing it only breaks the calendar:
+
+```bash
+openssl rand -hex 24                         # for CAL_TOKEN
+npx wrangler secret put CAL_TOKEN            # paste that string
+npx wrangler secret put CAL_BOT_EMAIL        # the made-up email from step 2
+npx wrangler secret put CAL_BOT_PASSWORD     # the password from step 2
 npx wrangler deploy
 ```
 
-Until `CAL_TOKEN` is set, every calendar link is a 404.
+Until `CAL_TOKEN` is set, every calendar link is a 404. If a link with the
+right token shows an error instead of a calendar, open it in a browser: it
+says which step isn't finished (the account isn't on the worker, the password
+was refused, sign-in is switched off, or the rules don't name the account).
 
 ### Putting it on the Skylight
 
@@ -145,13 +187,14 @@ Anyone holding a calendar link can read what's on it: quest titles, subtasks,
 tags, and meals. Treat the link like a password. To cut off an old link, put in
 a new `CAL_TOKEN`, redeploy, and re-add the new link on the Skylight.
 
-The worker reads Firestore through its public REST API with the same client
-key the board ships in `/assets/pp-firebase.js`, and asks only for the fields
-it shows (`todos`, `projects`, `tags`; `mealplan`, `recipes`). That works
-because the security rules let that public key read the data, which is also
-how the board itself loads with no sign-in. So the feed opens up nothing new.
-It does mean anyone who finds the public key can read the quest log directly.
-That was already true before the calendar existed.
+The worker signs in as the calendar's account and reads Firestore through
+its REST API, asking only for the fields it shows (`todos`, `projects`,
+`tags`; `mealplan`, `recipes`). The rules let that account open those three
+documents and nothing else, so if `CAL_BOT_PASSWORD` ever leaked, it would
+show no more than a calendar link does: it can't change anything, and it
+can't see anything outside those documents. To shut it off, disable the
+account (**Authentication → Users**) or change its password and put the new
+one in with `wrangler secret put CAL_BOT_PASSWORD`.
 
 ## The Discord inbox
 
@@ -273,11 +316,14 @@ spent.
   stand-in storage. They cover forged and tampered requests, strangers, each
   way in (`/inbox`, `for:`, the paste box, the message command), what's
   stored and echoed back, and the board's list, remove and undo.
-- `test-calendar.mjs`: 42 assertions on the calendar feeds against a fake
-  Firestore. They cover who gets in (no token set, wrong token, the paste
-  token, unknown feeds), what makes it onto each calendar and what doesn't,
-  escaping and line folding, the meal plan's leftover lunches, and Firestore
-  being down or a log missing.
+- `test-calendar.mjs`: 57 assertions on the calendar feeds against a fake
+  Firestore that, like the real rules, turns away reads without a signed-in
+  token, and a fake Firebase sign-in. They cover who gets in (no token set,
+  wrong token, the paste token, unknown feeds), what makes it onto each
+  calendar and what doesn't, escaping and line folding, the meal plan's
+  leftover lunches, Firestore being down or a log missing, and the
+  calendar's account: signing in once and reusing it, each way sign-in or
+  the rules can go wrong, and a token cut off early or about to run out.
 
 `npx wrangler dev` runs the whole thing locally if you want to poke at it by
 hand (put the secrets in `worker/.dev.vars`, which git ignores).

@@ -13,12 +13,17 @@
    A quest leaves the feed when it's ticked off; dailies are left out
    altogether, since every day of every week would be wall-to-wall habits.
 
-   It only ever reads. It goes through Firestore's REST API with the same
-   public key the board ships in /assets/pp-firebase.js, so it can see
-   exactly what the board can and nothing more, and it asks for just the
-   fields it uses. The token in the path is what keeps the feed itself
-   private: the link gets handed to Skylight, so it's a different secret
-   from the paste helper's, and changing it only breaks the calendar.
+   It only ever reads. The database only answers signed-in accounts, so the
+   calendar has its own: a Firebase email/password account (CAL_BOT_EMAIL,
+   CAL_BOT_PASSWORD) that the security rules let read exactly three
+   documents — the two quest logs and the meal plan — one at a time, and
+   nothing else. It can't write, can't list, and can't open anything the
+   rules don't name, so a leaked password shows the same things a calendar
+   link does. It also asks for just the fields it uses.
+
+   The token in the path is what keeps the feed itself private: the link
+   gets handed to Skylight, so it's a different secret from the paste
+   helper's, and changing it only breaks the calendar.
    ========================================================================== */
 
 import { PPMeals } from './meals.js';
@@ -41,6 +46,58 @@ const DIFFICULTY_LABEL = { 1: 'Trivial', 2: 'Easy', 3: 'Medium', 4: 'Hard', 5: '
    week or two ahead; a little history keeps last week's dinners visible. */
 const MEAL_DAYS_BACK = 14;
 const MEAL_DAYS_AHEAD = 56;
+
+/* ---------- signing in ----------
+   Firebase's REST sign-in hands back an ID token good for an hour. It's
+   kept for the life of this Worker instance and reused until it's nearly
+   up, so a Skylight checking every hour signs in about once an hour. */
+const SIGN_IN = 'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword';
+
+/* An error with something useful to say. The feed's token has already been
+   checked by the time one of these is shown, so it's only ever seen by
+   someone holding a real link — which is how you'd find out the setup
+   isn't finished. */
+class FeedError extends Error {
+  constructor(status, say){ super(say); this.status = status; this.say = say; }
+}
+
+const SIGN_IN_TROUBLE = {
+  OPERATION_NOT_ALLOWED: 'Email/password sign-in is switched off in Firebase. Turn it on: Authentication → Sign-in method.',
+  PASSWORD_LOGIN_DISABLED: 'Email/password sign-in is switched off in Firebase. Turn it on: Authentication → Sign-in method.',
+  INVALID_LOGIN_CREDENTIALS: 'The calendar account’s email or password was refused. Check CAL_BOT_EMAIL and CAL_BOT_PASSWORD.',
+  INVALID_PASSWORD: 'The calendar account’s email or password was refused. Check CAL_BOT_EMAIL and CAL_BOT_PASSWORD.',
+  EMAIL_NOT_FOUND: 'The calendar account’s email or password was refused. Check CAL_BOT_EMAIL and CAL_BOT_PASSWORD.',
+  INVALID_EMAIL: 'CAL_BOT_EMAIL isn’t an email address.',
+  USER_DISABLED: 'The calendar account is disabled in Firebase (Authentication → Users).',
+  TOO_MANY_ATTEMPTS_TRY_LATER: 'Firebase is refusing sign-ins for a while after too many tries. Wait, then try the link again.'
+};
+
+let session = null;
+/* For the tests: start the next request from a fresh sign-in. */
+export function forgetSession(){ session = null; }
+
+async function idToken(env){
+  if(!env.CAL_BOT_EMAIL || !env.CAL_BOT_PASSWORD){
+    throw new FeedError(503, 'The calendar’s account isn’t set up on the worker yet (CAL_BOT_EMAIL and CAL_BOT_PASSWORD). See worker/README.md.');
+  }
+  const now = Date.now();
+  if(session && session.email === env.CAL_BOT_EMAIL && session.expires - now > 5 * 60 * 1000) return session.token;
+
+  const res = await fetch(`${SIGN_IN}?key=${FIREBASE_KEY}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: env.CAL_BOT_EMAIL, password: env.CAL_BOT_PASSWORD, returnSecureToken: true })
+  });
+  const data = await res.json().catch(() => ({}));
+  if(!res.ok || !data.idToken){
+    const code = String((data.error && data.error.message) || '').split(/[ :]/)[0];
+    if(SIGN_IN_TROUBLE[code]) throw new FeedError(502, SIGN_IN_TROUBLE[code]);
+    if(res.status === 403) throw new FeedError(502, 'Google refused the Firebase key for the calendar’s sign-in. If the key is restricted to the website (Google Cloud → APIs & Services → Credentials), the worker can’t use it.');
+    throw new Error(`Sign-in answered ${res.status}`);
+  }
+  session = { email: env.CAL_BOT_EMAIL, token: data.idToken, expires: now + (Number(data.expiresIn) || 3600) * 1000 };
+  return session.token;
+}
 
 /* ---------- reading Firestore ---------- */
 
@@ -67,10 +124,18 @@ function fromFields(fields){
   return out;
 }
 
-async function readDoc(path, fieldPaths){
+async function readDoc(env, path, fieldPaths, retried){
   const mask = fieldPaths.map(f => 'mask.fieldPaths=' + encodeURIComponent(f)).join('&');
-  const res = await fetch(`${FIRESTORE}/${path}?${mask}&key=${FIREBASE_KEY}`);
+  const res = await fetch(`${FIRESTORE}/${path}?${mask}&key=${FIREBASE_KEY}`, {
+    headers: { 'Authorization': 'Bearer ' + await idToken(env) }
+  });
   if(res.status === 404) return {};
+  /* A token can be cut off early (password changed, account disabled):
+     sign in afresh once before giving up. */
+  if(res.status === 401 && !retried){ session = null; return readDoc(env, path, fieldPaths, true); }
+  if(res.status === 403){
+    throw new FeedError(502, 'The database turned the calendar’s account away. Its lines in the Firestore rules are missing, or have the wrong UID. See worker/README.md.');
+  }
   if(!res.ok) throw new Error(`Firestore answered ${res.status}`);
   const doc = await res.json();
   return fromFields(doc.fields);
@@ -207,16 +272,16 @@ export function mealEvents(state, now){
 
 const FEEDS = {
   meals: {
-    async build(now){
-      const state = await readDoc('mealplanning/danni-meal-plan', ['mealplan', 'recipes']);
+    async build(now, env){
+      const state = await readDoc(env, 'mealplanning/danni-meal-plan', ['mealplan', 'recipes']);
       return calendar('Meal plan', 'Lunch and dinner from the Princess & Paladin meal planner.', mealEvents(state, now), now);
     }
   }
 };
 for(const [who, person] of Object.entries(PEOPLE)){
   FEEDS[who] = {
-    async build(now){
-      const log = await readDoc('questlog/' + person.doc, ['todos', 'projects', 'tags']);
+    async build(now, env){
+      const log = await readDoc(env, 'questlog/' + person.doc, ['todos', 'projects', 'tags']);
       return calendar(`${person.name}'s quests`,
         `${person.name}'s open quests with a due date, from the Princess & Paladin quest log.`,
         questEvents(log, who), now);
@@ -241,10 +306,11 @@ export async function calendarResponse(request, env, url){
   if(!env.CAL_TOKEN || !feed || token !== env.CAL_TOKEN) return text('Not found.', 404);
 
   let body;
-  try { body = await feed.build(new Date()); }
+  try { body = await feed.build(new Date(), env); }
   catch(err){
     /* Skylight and friends keep the last copy they had when a refresh
        fails, so an error here just means a stale calendar for a while. */
+    if(err instanceof FeedError) return text(err.say, err.status);
     return text('Could not read the quest log just now.', 502);
   }
 
