@@ -401,6 +401,53 @@
     text-decoration:underline;
   }
 
+  /* ---- the Discord inbox ----
+     A count on the ✚ when things are waiting, and a short list at the top of
+     quick add. Tapping one drops its text into the box below. */
+  .quick-badge{
+    position:absolute; top:-5px; right:-5px;
+    min-width:21px; height:21px; padding:0 5px; border-radius:11px;
+    background:var(--ink); color:var(--white); border:2px solid var(--white);
+    font-family:var(--font-body); font-size:11px; font-weight:600; line-height:17px;
+    text-align:center; box-sizing:border-box;
+  }
+  .quick-badge[hidden]{ display:none; }
+  .quick-inbox{
+    border:1px solid rgba(74,59,65,0.12); border-radius:10px;
+    background:rgba(74,59,65,0.035); padding:7px 8px 6px;
+  }
+  .quick-inbox[hidden]{ display:none; }
+  .quick-inbox-head{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; padding:0 2px 5px; }
+  .quick-inbox-title{ font-size:11.5px; font-weight:600; color:var(--accent-dark); }
+  .quick-inbox-all{
+    background:none; border:none; padding:0; cursor:pointer;
+    font-family:var(--font-body); font-size:11px; color:var(--ink-soft); text-decoration:underline;
+  }
+  .quick-inbox-all[hidden]{ display:none; }
+  .quick-inbox-list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; max-height:26vh; overflow-y:auto; }
+  .inbox-item{
+    display:flex; align-items:center; gap:4px;
+    background:var(--white); border:1px solid rgba(74,59,65,0.1); border-radius:8px;
+  }
+  .inbox-use{
+    flex:1; min-width:0; text-align:left; cursor:pointer;
+    background:none; border:none; padding:6px 4px 6px 9px;
+    font-family:var(--font-body); color:var(--ink);
+    display:flex; flex-direction:column; gap:1px;
+  }
+  .inbox-use:hover .inbox-text{ color:var(--accent-dark); }
+  .inbox-text{ font-size:13px; line-height:1.35; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .inbox-meta{ font-size:10.5px; color:var(--ink-soft); }
+  .inbox-item.in-box{ opacity:.55; }
+  .inbox-item.in-box .inbox-use{ cursor:default; }
+  .inbox-link, .inbox-x{
+    flex-shrink:0; width:30px; height:30px; border-radius:6px;
+    display:flex; align-items:center; justify-content:center;
+    background:none; border:none; cursor:pointer; text-decoration:none;
+    font-size:13px; color:var(--ink-soft);
+  }
+  .inbox-link:hover, .inbox-x:hover{ background:rgba(74,59,65,0.07); color:var(--ink); }
+
   /* On a phone the card docks to the bottom, within thumb reach, and rides
      above the on-screen keyboard — --quick-keyboard is the height the
      keyboard is currently covering (see quickTrackViewport). */
@@ -840,6 +887,7 @@
   html.pp-paladin .btn,
   html.pp-paladin .quick-fab{ background:#9C7440; border-color:#F7F1E4; }
   html.pp-paladin .quick-fab:hover{ background:#7C5B30; }
+  html.pp-paladin .quick-badge{ background:#7C1F2A; border-color:#F7F1E4; }
   html.pp-paladin .quick-status{ color:#5C7A4A; }
   html.pp-paladin .tidy-btn{ color:#7C5B30; background:#F7F1E4; border-color:rgba(156,116,64,0.5); }
   html.pp-paladin .tidy-btn:hover{ background:#EFE4CE; }
@@ -1441,7 +1489,8 @@
       <h3 class="panel-section-title">Paste helper</h3>
       <p class="rate-readout" style="margin-top:0;">
         Lets the quick-add box take a messy pasted list and come back with tidy
-        to-dos, tagged and rated. It needs the little worker deployed — see
+        to-dos, tagged and rated, and brings in anything sent from Discord with
+        <code>/inbox</code>. It needs the little worker deployed — see
         <code>worker/README.md</code>. These live in this browser only, never in
         the quest log.
       </p>
@@ -1471,12 +1520,19 @@
 </div>
 
 <!-- ===== QUICK ADD ===== -->
-<button class="quick-fab" id="quickFab" title="Quick add a to-do (press N)" aria-label="Quick add a to-do">✚</button>
+<button class="quick-fab" id="quickFab" title="Quick add a to-do (press N)" aria-label="Quick add a to-do">✚<span class="quick-badge" id="quickBadge" hidden></span></button>
 
 <div class="quick-layer" id="quickLayer" role="dialog" aria-modal="true" aria-label="Quick add a to-do">
   <div class="quick-scrim" id="quickScrim"></div>
   <div class="quick-card">
     <h3>Quick add <span class="quick-esc">enter to add · esc to close</span></h3>
+    <div class="quick-inbox" id="quickInbox" hidden>
+      <div class="quick-inbox-head">
+        <span class="quick-inbox-title" id="inboxTitle">📥 From Discord</span>
+        <button type="button" class="quick-inbox-all" id="inboxAll">put them all in the box</button>
+      </div>
+      <ul class="quick-inbox-list" id="inboxList"></ul>
+    </div>
     <textarea id="quickInput" rows="1" placeholder="What needs doing?"></textarea>
     <div class="quick-preview" id="quickPreview"></div>
     <div class="quick-foot">
@@ -1993,6 +2049,7 @@ function quickCommit(){
     ids.push(task.id);
   });
   lastQuickAdd = ids;
+  lastInboxFiled = inboxFileBoxed();
   quickInput.value = '';
   quickGrow();
   renderQuickPreview();
@@ -2009,6 +2066,7 @@ function quickUndo(){
   S().todos = S().todos.filter(t => !ids.has(t.id));
   lastQuickAdd = null;
   quickStatus.textContent = 'Undone.';
+  if(lastInboxFiled){ inboxRestore(lastInboxFiled); lastInboxFiled = null; }
   saveAndRender();
   quickInput.focus();
 }
@@ -2017,6 +2075,10 @@ function quickOpen(){
   quickLayer.classList.add('open');
   quickInput.value = '';
   lastQuickAdd = null;
+  lastInboxFiled = null;
+  inBox.clear();
+  renderInbox();
+  inboxRefresh();
   quickStatus.textContent = '';
   renderQuickPreview();
   quickGrow();
@@ -2030,7 +2092,11 @@ function quickClose(){
 
 document.getElementById('quickFab').onclick = quickOpen;
 document.getElementById('quickScrim').onclick = quickClose;
-quickInput.addEventListener('input', () => { quickGrow(); renderQuickPreview(); });
+quickInput.addEventListener('input', () => {
+  quickGrow();
+  renderQuickPreview();
+  if(!quickInput.value.trim() && inBox.size){ inBox.clear(); renderInbox(); }
+});
 quickInput.addEventListener('keydown', e => {
   if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); quickCommit(); }
 });
@@ -2084,6 +2150,7 @@ document.getElementById('saveHelper').onclick = () => {
     else localStorage.removeItem(HELPER_KEY);
   } catch(e){}
   renderHelperSettings();
+  inboxRefresh();
 };
 
 /* What the helper is told: the tag names, how this person has rated things
@@ -2149,6 +2216,171 @@ tidyBtn.onclick = async () => {
     tidyBtn.textContent = '✨ tidy with Claude';
   }
 };
+
+/* ============ DISCORD INBOX ============
+   Things sent from Discord — /inbox in any chat, or a message's Apps → Add
+   to quest inbox — wait in the paste helper's worker until they're filed
+   here. The ✚ shows how many are waiting and quick add lists them. Tapping
+   one drops its text into the box, where it's an ordinary paste: edit it,
+   ✨ tidy it, press Enter. Only once it's filed does it leave the inbox, and
+   the usual undo puts it back.
+
+   It rides on the paste helper's settings, so it shows on any device where
+   those are filled in (Settings → Paste helper). Setting up the Discord
+   side: worker/README.md. */
+let inboxItems = [];
+const inBox = new Set();        /* ids dropped into the box, not filed yet */
+let lastInboxFiled = null;      /* what the last quick add filed, for its undo */
+
+async function inboxFetch(path, opts = {}){
+  const cfg = helperConfig();
+  if(!cfg.url || !cfg.token) return null;
+  const res = await fetch(cfg.url + path, Object.assign({}, opts, {
+    headers: { 'Content-Type': 'application/json', 'X-PP-Token': cfg.token }
+  }));
+  const data = await res.json().catch(() => ({}));
+  if(!res.ok) throw new Error(data.error || `The inbox answered ${res.status}.`);
+  return data;
+}
+const inboxPost = (op, body) => inboxFetch('/inbox/' + op, {
+  method: 'POST', body: JSON.stringify(Object.assign({ who: WHO }, body))
+});
+
+async function inboxRefresh(){
+  try {
+    const data = await inboxFetch('/inbox?who=' + WHO);
+    inboxItems = data && Array.isArray(data.items) ? data.items : [];
+    /* Filed on another device since: let go of it here too. */
+    [...inBox].forEach(id => { if(!inboxItems.some(i => i.id === id)) inBox.delete(id); });
+    renderInbox();
+  } catch(err){
+    console.warn('Couldn’t check the Discord inbox:', err);
+  }
+}
+
+/* Discord lists come with bullets or numbers. At the left edge those are
+   separate jobs, so the marker goes and each line is its own to-do; an
+   indented line stays indented, and so stays a subtask — the same nesting
+   Discord shows. Without this, "- milk\n- eggs" would be one to-do with a
+   subtask. */
+function inboxToBox(text){
+  return String(text).replace(/\s+$/, '').split('\n')
+    .map(line => line.replace(/^(?:[-•*]|\d{1,2}[.)])[ \t]+/, ''))
+    .join('\n');
+}
+
+function inboxAgo(at){
+  const mins = Math.round((Date.now() - Date.parse(at)) / 60000);
+  if(!isFinite(mins)) return '';
+  if(mins < 1) return 'just now';
+  if(mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  if(hours < 24) return `${hours}h ago`;
+  return `${Math.round(hours / 24)}d ago`;
+}
+
+function renderInbox(){
+  const n = inboxItems.length;
+  const badge = document.getElementById('quickBadge');
+  badge.hidden = !n;
+  badge.textContent = n > 99 ? '99+' : String(n);
+  document.getElementById('quickFab').setAttribute('aria-label',
+    n ? `Quick add a to-do — ${n} waiting from Discord` : 'Quick add a to-do');
+
+  document.getElementById('quickInbox').hidden = !n;
+  if(!n) return;
+  document.getElementById('inboxTitle').textContent = `📥 From Discord · ${n}`;
+  document.getElementById('inboxAll').hidden = n < 2 || inboxItems.every(i => inBox.has(i.id));
+
+  document.getElementById('inboxList').innerHTML = inboxItems.map(item => {
+    const lines = inboxToBox(item.text).split('\n').filter(l => l.trim());
+    const boxed = inBox.has(item.id);
+    const meta = [];
+    if(item.by && item.by !== WHO && PQ.PEOPLE[item.by]) meta.push(`from ${PQ.PEOPLE[item.by].name}`);
+    meta.push(inboxAgo(item.at));
+    if(lines.length > 1) meta.push(`${lines.length} lines`);
+    if(boxed) meta.push('in the box');
+    const link = /^https:\/\/discord\.com\//.test(item.link || '')
+      ? `<a class="inbox-link" href="${escapeHtml(item.link)}" target="_blank" rel="noopener" title="Open the message in Discord" aria-label="Open the message in Discord">↗</a>`
+      : '';
+    return `<li class="inbox-item${boxed ? ' in-box' : ''}">
+      <button type="button" class="inbox-use" data-id="${escapeHtml(item.id)}" ${boxed ? 'disabled' : ''} title="${boxed ? 'Already in the box' : 'Put this in the box'}">
+        <span class="inbox-text">${escapeHtml(lines[0] || '')}</span>
+        <span class="inbox-meta">${escapeHtml(meta.filter(Boolean).join(' · '))}</span>
+      </button>
+      ${link}
+      ${boxed ? '' : `<button type="button" class="inbox-x" data-id="${escapeHtml(item.id)}" title="Dismiss" aria-label="Dismiss">✕</button>`}
+    </li>`;
+  }).join('');
+}
+
+function inboxUse(ids){
+  const items = inboxItems.filter(i => ids.includes(i.id) && !inBox.has(i.id));
+  if(!items.length) return;
+  const current = quickInput.value.replace(/\s+$/, '');
+  quickInput.value = (current ? current + '\n' : '') + items.map(i => inboxToBox(i.text)).join('\n');
+  items.forEach(i => inBox.add(i.id));
+  quickGrow();
+  renderQuickPreview();
+  renderInbox();
+  quickInput.focus();
+  quickStatus.textContent = `${items.length === 1 ? 'In the box' : items.length + ' in the box'} — change it or ✨ tidy it, then Enter.`;
+}
+
+async function inboxRestore(items){
+  try {
+    await inboxPost('restore', { items });
+  } catch(err){
+    quickStatus.textContent = 'Couldn’t put it back in the inbox.';
+  }
+  inboxRefresh();
+}
+
+async function inboxDismiss(id){
+  const item = inboxItems.find(i => i.id === id);
+  if(!item) return;
+  inboxItems = inboxItems.filter(i => i !== item);
+  renderInbox();
+  try {
+    await inboxPost('remove', { ids: [id] });
+  } catch(err){
+    quickStatus.textContent = 'Couldn’t dismiss that one. Try again.';
+    inboxRefresh();
+    return;
+  }
+  const first = String(item.text).split('\n')[0];
+  quickStatus.innerHTML = `Dismissed “${escapeHtml(first.length > 40 ? first.slice(0, 39) + '…' : first)}”<button type="button" class="undo">undo</button>`;
+  quickStatus.querySelector('.undo').onclick = () => { quickStatus.textContent = 'Put back.'; inboxRestore([item]); };
+}
+
+/* Called by quickCommit: whatever came from the inbox has now been filed,
+   so it leaves the inbox. Hands back what it took, for the undo. */
+function inboxFileBoxed(){
+  if(!inBox.size) return null;
+  const filed = inboxItems.filter(i => inBox.has(i.id));
+  inboxItems = inboxItems.filter(i => !inBox.has(i.id));
+  inBox.clear();
+  renderInbox();
+  if(!filed.length) return null;
+  inboxPost('remove', { ids: filed.map(i => i.id) }).catch(err => {
+    console.warn('Filed, but couldn’t clear the Discord inbox:', err);
+    quickStatus.append(' · couldn’t clear them from the inbox, so dismiss them there');
+    inboxRefresh();
+  });
+  return filed;
+}
+
+document.getElementById('inboxList').addEventListener('click', e => {
+  const use = e.target.closest('.inbox-use');
+  if(use && !use.disabled){ inboxUse([use.dataset.id]); return; }
+  const x = e.target.closest('.inbox-x');
+  if(x) inboxDismiss(x.dataset.id);
+});
+document.getElementById('inboxAll').onclick = () => inboxUse(inboxItems.map(i => i.id));
+
+/* Checked on load, whenever the board comes back into view, whenever quick
+   add opens, and every couple of minutes while it's on screen. */
+setInterval(() => { if(document.visibilityState === 'visible') inboxRefresh(); }, 120000);
 
 /* ============ CARDS ============ */
 const expanded = new Set();
@@ -3736,6 +3968,7 @@ document.addEventListener('visibilitychange', () => {
      filing this morning's ticks under yesterday. */
   if(PQ.dateKey(new Date()) !== PQ.TODAY_KEY){ location.reload(); return; }
   refreshFromCloud();
+  inboxRefresh();
 });
 
 document.querySelectorAll('a[href^="/quest-log"]').forEach(a => {
@@ -3755,6 +3988,7 @@ Promise.all([store.load(), monsterStore.load()]).then(() => {
   PQ.ensureFragments(S());
   store.save();
   renderAll();
+  inboxRefresh();
 });
 </script>
 <script src="/assets/pp-nav.js" defer></script>

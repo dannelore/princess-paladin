@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "deploy": "wrangler deploy",
-    "dev": "wrangler dev"
+    "dev": "wrangler dev",
+    "register": "node register-commands.mjs",
+    "test": "node test.mjs && node test-inbox.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.70.1",
