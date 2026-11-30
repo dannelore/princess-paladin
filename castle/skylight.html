@@ -140,6 +140,12 @@
       <ul class="sk-files" id="files"></ul>
     </div>
 
+    <div class="sk-step pp-field">
+      <h3><label for="where" style="font:inherit;letter-spacing:0;text-transform:none;color:inherit;">Where?</label></h3>
+      <input id="where" type="text" autocomplete="off" placeholder="Optional, an address or place">
+      <span class="pp-hint">Goes on every event in this send. Leave it empty if they're in different places.</span>
+    </div>
+
     <div class="sk-send">
       <button type="submit" class="pp-btn" id="send" disabled>Send to Skylight</button>
       <p class="sk-status" id="status" role="status" aria-live="polite"></p>
@@ -306,13 +312,21 @@
     refresh();
     status('Sending…');
 
+    /* The Skylight reads the email like a person would, so the place just
+       goes on its own line under the events. */
+    var text = $('text').value.trim();
+    var where = $('where').value.trim();
+    if (where){
+      text = (text || 'The events are in the attached file.') + '\n\nLocation for every event: ' + where;
+    }
+
     Promise.all(files.map(readFile)).then(function(encoded){
       /* text/plain keeps the browser from asking Google's permission
          first (a "preflight"), which Apps Script doesn't answer. */
       return fetch(senderUrl(), {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ profiles: WHO[who], text: $('text').value.trim(), files: encoded })
+        body: JSON.stringify({ profiles: WHO[who], text: text, files: encoded })
       }).catch(function(){
         throw new Error('Couldn\'t reach the sender. Check your connection, and the link in Settings.');
       });
@@ -326,6 +340,7 @@
       who = '';
       files = [];
       $('text').value = '';
+      $('where').value = '';
       document.querySelectorAll('input[name="who"]').forEach(function(r){ r.checked = false; });
       paintChips();
       drawFiles();
