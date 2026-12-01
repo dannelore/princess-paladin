@@ -162,6 +162,10 @@ eq('an unknown inbox call is a 404', (await board('/inbox/explode', { method: 'P
 const pre = await worker.fetch(new Request('https://helper.example/inbox', { method: 'OPTIONS', headers: { Origin: 'https://princessandpaladin.com' } }), ENV);
 eq('preflight allows GET for the inbox', pre.headers.get('access-control-allow-methods').includes('GET'), true);
 
+eq('the list tells the board ✨ tidy is off without an API key', (await (await board('/inbox?who=danni')).json()).tidy, false);
+const withKey = await worker.fetch(new Request('https://helper.example/inbox?who=danni', { headers: { 'X-PP-Token': 'sekrit' } }), Object.assign({}, ENV, { ANTHROPIC_API_KEY: 'k' }));
+eq('and on with one, never saying what the key is', [(await withKey.clone().json()).tidy, (await withKey.text()).includes('"k"')], [true, false]);
+
 items = await waiting('danni');
 eq('items come back oldest first', items[0].text, 'Ring the florist back !high @fri');
 const [first, second] = items;

@@ -30,8 +30,11 @@ which the database rules let read three named documents and never write.
 
 ## Setting it up
 
-You need a Cloudflare account (the free tier is plenty) and an Anthropic API
-key from [console.anthropic.com](https://console.anthropic.com/).
+You need a Cloudflare account (the free tier is plenty). An Anthropic API key
+from [console.anthropic.com](https://console.anthropic.com/) is optional: it's
+only for ✨ tidy, which is paid per use (see [What it costs](#what-it-costs)).
+Without one, everything else works and the board simply doesn't show the
+button.
 
 **Without a terminal.** In the Cloudflare dashboard: **Workers & Pages →
 Create → Import a repository → GitHub**, pick this repo, and set **Project
@@ -42,9 +45,9 @@ From then on Cloudflare redeploys by itself whenever `main` changes.
 Secrets then go in on the worker's **Settings → Variables and Secrets →
 Add**. Always pick type **Secret**, even for things that aren't really
 secret: each redeploy from GitHub clears plain-text variables that aren't in
-`wrangler.toml`, but leaves secrets alone. The two below are
-`ANTHROPIC_API_KEY` and `PP_TOKEN` (a long password you make up — keep it,
-you type it into the board in a moment).
+`wrangler.toml`, but leaves secrets alone. The two below are `PP_TOKEN` (a
+long password you make up — keep it, you type it into the board in a moment)
+and, only if you want ✨ tidy, `ANTHROPIC_API_KEY`.
 
 **With a terminal:**
 
@@ -54,12 +57,12 @@ npm install
 npx wrangler login          # opens a browser, once per machine
 ```
 
-Then put in the two secrets. They go in through `wrangler`, never into a file
+Then put in the secrets. They go in through `wrangler`, never into a file
 in this repo:
 
 ```bash
-npx wrangler secret put ANTHROPIC_API_KEY     # paste your key when prompted
 npx wrangler secret put PP_TOKEN              # any long random string — see below
+npx wrangler secret put ANTHROPIC_API_KEY     # only for ✨ tidy: paste your key when prompted
 ```
 
 For `PP_TOKEN`, make something nobody would guess:
@@ -82,8 +85,10 @@ On the quest board: **Settings → Paste helper**. Paste the worker URL and the
 same `PP_TOKEN` string, and press Save. They're stored in that browser only —
 not in the quest log — so do it once per device you want it on.
 
-Then open quick add (press `N`), paste a messy list, and press
-**✨ tidy with Claude**.
+If the worker has an `ANTHROPIC_API_KEY`, quick add (press `N`) now shows
+**✨ tidy with Claude**: paste a messy list and press it. Without a key the
+button stays hidden — the board asks the worker each time it checks the
+Discord inbox — and adding a key later brings it back by itself.
 
 ## What it costs
 
@@ -346,11 +351,11 @@ npm test
 Three files, all against stand-ins: no real calls, no key needed, nothing
 spent.
 
-- `test.mjs`: 24 assertions on the paste helper against a fake Anthropic
+- `test.mjs`: 26 assertions on the paste helper against a fake Anthropic
   API. They cover the happy path, what does and doesn't get sent to Claude,
-  every refusal (bad token, foreign origin, empty and oversized pastes), and
+  every refusal (bad token, foreign origin, empty and oversized pastes, no API key), and
   the model misbehaving (wrong shape, refusal, rate limit, rejected key).
-- `test-inbox.mjs`: 108 assertions on the Discord inbox, with requests signed
+- `test-inbox.mjs`: 110 assertions on the Discord inbox, with requests signed
   by a real Ed25519 key made on the spot and the real inbox class over
   stand-in storage. They cover forged and tampered requests, strangers, each
   way in (`/inbox`, `for:`, the paste box, the message command), what's

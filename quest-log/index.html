@@ -1494,9 +1494,10 @@
     <div class="panel-section">
       <h3 class="panel-section-title">Paste helper</h3>
       <p class="rate-readout" style="margin-top:0;">
-        Lets the quick-add box take a messy pasted list and come back with tidy
-        to-dos, tagged and rated, and brings in anything sent from Discord with
-        <code>/inbox</code>. It needs the little worker deployed — see
+        Brings in anything sent from Discord with <code>/inbox</code>. If the
+        worker has an Anthropic API key, quick add also gets ✨ tidy, which
+        turns a messy pasted list into tidy to-dos; without one, the button
+        stays hidden. It needs the little worker deployed — see
         <code>worker/README.md</code>. These live in this browser only, never in
         the quest log.
       </p>
@@ -1561,7 +1562,7 @@
     <div class="quick-preview" id="quickPreview"></div>
     <div class="quick-foot">
       <span class="quick-status" id="quickStatus"></span>
-      <button type="button" class="tidy-btn" id="quickTidy" title="Send this to Claude to be tidied into to-dos">✨ tidy with Claude</button>
+      <button type="button" class="tidy-btn" id="quickTidy" title="Send this to Claude to be tidied into to-dos" hidden>✨ tidy with Claude</button>
     </div>
     <p class="quick-legend">
       <code>!urgent</code> <code>!high</code> <code>!low</code> priority ·
@@ -2259,6 +2260,14 @@ function helperContext(){
 }
 
 const tidyBtn = document.getElementById('quickTidy');
+/* Hidden until the worker says it has an API key (it says so each time the
+   inbox is checked — see inboxRefresh). Tidy is optional and paid; with no
+   key, there's no button to press and get an error from. */
+let tidyOn = false;
+function showTidy(on){
+  tidyOn = !!on;
+  tidyBtn.hidden = !tidyOn;
+}
 tidyBtn.onclick = async () => {
   const cfg = helperConfig();
   if(!cfg.url || !cfg.token){
@@ -2310,7 +2319,7 @@ tidyBtn.onclick = async () => {
    to quest inbox — wait in the paste helper's worker until they're filed
    here. The ✚ shows how many are waiting and quick add lists them. Tapping
    one drops its text into the box, where it's an ordinary paste: edit it,
-   ✨ tidy it, press Enter. Only once it's filed does it leave the inbox, and
+   ✨ tidy it (if that's on), press Enter. Only once it's filed does it leave the inbox, and
    the usual undo puts it back.
 
    It rides on the paste helper's settings, so it shows on any device where
@@ -2338,6 +2347,7 @@ async function inboxRefresh(){
   try {
     const data = await inboxFetch('/inbox?who=' + WHO);
     inboxItems = data && Array.isArray(data.items) ? data.items : [];
+    showTidy(data && data.tidy === true);
     /* Filed on another device since: let go of it here too. */
     [...inBox].forEach(id => { if(!inboxItems.some(i => i.id === id)) inBox.delete(id); });
     renderInbox();
@@ -2412,7 +2422,7 @@ function inboxUse(ids){
   renderQuickPreview();
   renderInbox();
   quickInput.focus();
-  quickStatus.textContent = `${items.length === 1 ? 'In the box' : items.length + ' in the box'} — change it or ✨ tidy it, then Enter.`;
+  quickStatus.textContent = `${items.length === 1 ? 'In the box' : items.length + ' in the box'} — ${tidyOn ? 'change it or ✨ tidy it' : 'change it if you like'}, then Enter.`;
 }
 
 async function inboxRestore(items){

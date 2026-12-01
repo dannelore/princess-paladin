@@ -173,6 +173,9 @@ async function inboxApi(request, env, origin, path){
     const result = await inboxCall(env, op, op === 'list'
       ? { who: payload.who }
       : op === 'remove' ? { who: payload.who, ids: payload.ids } : { who: payload.who, items: payload.items });
+    /* The board checks the inbox anyway, so this is where it learns whether
+       ✨ tidy can work here: without an API key it hides the button. */
+    if(op === 'list' && result.status === 200) result.data.tidy = !!env.ANTHROPIC_API_KEY;
     return json(result.data, result.status, origin);
   } catch {
     return json({ error: 'Couldn’t reach the inbox. Try again shortly.' }, 502, origin);
@@ -206,6 +209,13 @@ export default {
     }
 
     if(isInbox) return inboxApi(request, env, origin, path);
+
+    /* ✨ tidy is optional: it needs a paid Anthropic API key, and the board
+       hides the button when there isn't one. This is for anything that asks
+       anyway. */
+    if(!env.ANTHROPIC_API_KEY){
+      return json({ error: 'This worker has no Anthropic API key, so ✨ tidy is switched off. See worker/README.md to turn it on.' }, 501, origin);
+    }
 
     let body;
     try { body = await request.json(); }
