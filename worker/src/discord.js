@@ -36,7 +36,7 @@ export const MESSAGE_COMMAND = 'Add to quest inbox';
 const MODAL_PREFIX = 'inbox:';
 
 const T = { PING: 1, COMMAND: 2, MODAL_SUBMIT: 5 };
-const R = { PONG: 1, MESSAGE: 4, MODAL: 9 };
+const R = { PONG: 1, MESSAGE: 4, THINKING: 5, MODAL: 9 };
 const EPHEMERAL = 64;
 
 /* ---------- signatures ---------- */
@@ -162,9 +162,11 @@ export function commandsVersion(){
   return h.toString(36);
 }
 
-async function note(env, op, value){
+const UA = 'DiscordBot (https://princessandpaladin.com, 1)';
+
+async function note(env, op, key, value){
   if(!env.INBOX) return null;
-  try { return (await inboxCall(env, op, { value })).data.value || null; }
+  try { return (await inboxCall(env, op, { key, value })).data.value || null; }
   catch { return null; }
 }
 
@@ -176,7 +178,7 @@ export async function registerCommands(env, appId){
       headers: {
         'Authorization': `Bot ${env.DISCORD_BOT_TOKEN}`,
         'Content-Type': 'application/json',
-        'User-Agent': 'DiscordBot (https://princessandpaladin.com, 1)'
+        'User-Agent': UA
       },
       body: JSON.stringify(COMMANDS)
     });
@@ -186,7 +188,7 @@ export async function registerCommands(env, appId){
   }
   result.at = new Date().toISOString();
   result.version = commandsVersion();
-  await note(env, 'note-set', result);
+  await note(env, 'note-set', 'commands', result);
   return result;
 }
 
@@ -211,7 +213,7 @@ async function statusPage(env){
 
   if(!env.INBOX){ ready = false; bad('The inbox’s storage isn’t switched on. It comes with a normal deploy — see worker/README.md.'); }
 
-  const last = await note(env, 'note-get');
+  const last = await note(env, 'note-get', 'commands');
   const hasToken = !!String(env.DISCORD_BOT_TOKEN || '').trim();
   if(last && last.ok){
     good(`Discord knows about /inbox (told ${when(last.at)}).`);
@@ -233,9 +235,22 @@ async function statusPage(env){
     }
   }
 
+  const use = await note(env, 'note-get', 'last');
+  if(use){
+    const head = `Last use: ${use.what}, ${when(use.at)}`;
+    if(use.problem) bad(`${head} — went wrong: ${use.problem}`);
+    else if(use.stranger) bad(`${head} — from a Discord account that isn’t in DISCORD_USERS, so it was turned away. Check the user IDs in it.`);
+    else if(use.deferred) good(`${head} — the inbox was slow (${use.ms} ms), so it said “thinking…” first and finished the reply after.`);
+    else good(`${head} — answered in ${use.ms} ms.`);
+  } else if(last && last.ok){
+    aside('Nothing from Discord yet besides its checks. If /inbox says “The application did not respond” and this line doesn’t change, Discord isn’t reaching this address: check the Interactions Endpoint URL.');
+  }
+
+  const trouble = use && (use.problem || use.stranger);
   const text = ['Quest inbox — the Discord side', '', ...lines, '',
-    ready ? 'All set. Install the app to your accounts (Developer Portal → Installation) and type /inbox in any chat.'
-          : 'Fix the ✗ lines, then reload this page.'
+    !ready ? 'Fix the ✗ lines, then reload this page.'
+    : trouble ? 'Everything’s set up, but the last use didn’t go through — see the ✗ line above.'
+    : 'All set. Install the app to your accounts (Developer Portal → Installation) and type /inbox in any chat.'
   ].join('\n');
   return new Response(text + '\n', { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
@@ -268,18 +283,39 @@ export async function handleDiscord(request, env, ctx){
     return json({ type: R.PONG });
   }
 
+  /* Everything else gets an answer, whatever happens: an error is shown in
+     Discord rather than left as "The application did not respond". How it
+     went is noted for the status page. */
+  const track = { started: Date.now(), what: describeUse(i) };
+  let reply;
+  try {
+    reply = await answer(i, env, ctx, track);
+  } catch (err) {
+    track.problem = problemText(err);
+    console.error('Answering Discord went wrong:', err);
+    reply = say(`Something went wrong at the quest board’s end: ${track.problem}`);
+  }
+  if(!track.deferred) await later(ctx, remember(env, track));
+  return reply;
+}
+
+async function answer(i, env, ctx, track){
   const userId = (i.member && i.member.user && i.member.user.id) || (i.user && i.user.id);
   const sender = discordUsers(env)[userId];
-  if(!sender) return say('This inbox only takes things from Danni’s and Brendon’s Discord accounts.');
+  if(!sender){
+    track.stranger = true;
+    return say('This inbox only takes things from Danni’s and Brendon’s Discord accounts.');
+  }
 
   const data = i.data || {};
+  const filing = (target, text, link) => inTime(i, env, ctx, track, file(env, sender, target, text, link), target === sender);
 
   if(i.type === T.COMMAND && data.name === COMMAND){
     const opt = name => ((data.options || []).find(o => o.name === name) || {}).value;
     const target = PEOPLE[opt('for')] ? opt('for') : sender;
     const task = opt('task');
     if(!task || !String(task).trim()) return modal(target);
-    return file(env, sender, target, task);
+    return filing(target, task);
   }
 
   if(i.type === T.COMMAND && data.name === MESSAGE_COMMAND){
@@ -287,16 +323,80 @@ export async function handleDiscord(request, env, ctx){
     if(!msg) return say('Couldn’t read that message.');
     if(!String(msg.content || '').trim()) return say('That message has no text to add — only pictures or embeds.');
     const link = `https://discord.com/channels/${i.guild_id || '@me'}/${msg.channel_id}/${msg.id}`;
-    return file(env, sender, sender, msg.content, link);
+    return filing(sender, msg.content, link);
   }
 
   if(i.type === T.MODAL_SUBMIT && String(data.custom_id || '').startsWith(MODAL_PREFIX)){
     const target = data.custom_id.slice(MODAL_PREFIX.length);
     if(!PEOPLE[target]) return say('That box has gone stale. Run /inbox again.');
-    return file(env, sender, target, modalValue(data.components));
+    return filing(target, modalValue(data.components));
   }
 
   return say('I don’t know that one.');
+}
+
+/* ---------- answering in time ----------
+   Discord gives up on an answer after 3 seconds. Filing normally takes a
+   few dozen milliseconds, but if the inbox is slow — waking up after a
+   quiet spell, say — this answers "thinking…" in time and fills in the real
+   reply once it's ready. Without ctx (the tests' plain calls) it just waits. */
+const PATIENCE = 2000;
+
+async function inTime(i, env, ctx, track, work, quiet){
+  if(!ctx || !ctx.waitUntil) return work;
+  let timer;
+  const late = new Promise(resolve => { timer = setTimeout(() => resolve(null), PATIENCE); });
+  const first = await Promise.race([work, late]);
+  clearTimeout(timer);
+  if(first) return first;
+
+  track.deferred = true;
+  ctx.waitUntil((async () => {
+    let content;
+    try {
+      content = (await (await work).json()).data.content;
+    } catch (err) {
+      track.problem = problemText(err);
+      console.error('Answering Discord went wrong:', err);
+      content = `Something went wrong at the quest board’s end: ${track.problem}`;
+    }
+    try {
+      const res = await fetch(`${API}/webhooks/${i.application_id}/${i.token}/messages/@original`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
+        body: JSON.stringify({ content, allowed_mentions: { parse: [] } })
+      });
+      if(!res.ok) track.problem = track.problem || `Discord wouldn’t take the late reply (error ${res.status}).`;
+    } catch {
+      track.problem = track.problem || 'Couldn’t reach Discord with the late reply.';
+    }
+    await remember(env, track);
+  })());
+  return json({ type: R.THINKING, data: quiet ? { flags: EPHEMERAL } : {} });
+}
+
+const later = (ctx, job) => (ctx && ctx.waitUntil) ? ctx.waitUntil(job) : job;
+
+function describeUse(i){
+  const data = i.data || {};
+  if(i.type === T.MODAL_SUBMIT) return 'the /inbox paste box';
+  if(i.type === T.COMMAND && data.name === MESSAGE_COMMAND) return '“Add to quest inbox” on a message';
+  if(i.type === T.COMMAND) return '/' + String(data.name || 'a command').slice(0, 40);
+  return 'something unexpected (type ' + Number(i.type) + ')';
+}
+
+/* The error's own message, short. It's shown only to whoever sent the
+   command, and on the status page, never the text they sent. */
+function problemText(err){
+  return String((err && err.message) || err || 'unknown error').replace(/\s+/g, ' ').slice(0, 200);
+}
+
+function remember(env, track){
+  const record = { at: new Date().toISOString(), what: track.what, ms: Date.now() - track.started };
+  if(track.deferred) record.deferred = true;
+  if(track.stranger) record.stranger = true;
+  if(track.problem) record.problem = track.problem;
+  return note(env, 'note-set', 'last', record);
 }
 
 /* What gets registered with Discord (see register-commands.mjs).
