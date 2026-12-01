@@ -1,6 +1,8 @@
 /* Registers the /inbox command and the "Add to quest inbox" message command
-   with Discord. Run it once after creating the Discord app, and again only
-   if the commands in src/discord.js change:
+   with Discord, from a terminal. The worker can do this itself if it's given
+   DISCORD_BOT_TOKEN (see README.md); this is for keeping the token off it.
+   Run it once after creating the Discord app, and again only if the
+   commands in src/discord.js change:
 
      npm run register
 
@@ -35,7 +37,7 @@ if(!/^\d{5,25}$/.test(appId)){
 
 const res = await fetch(`https://discord.com/api/v10/applications/${appId}/commands`, {
   method: 'PUT',
-  headers: { 'Authorization': `Bot ${token}`, 'Content-Type': 'application/json' },
+  headers: { 'Authorization': `Bot ${token}`, 'Content-Type': 'application/json', 'User-Agent': 'DiscordBot (https://princessandpaladin.com, 1)' },
   body: JSON.stringify(COMMANDS)
 });
 const body = await res.json().catch(() => ({}));
