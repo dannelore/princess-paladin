@@ -299,6 +299,18 @@ of you to do the same.
 That's it: type `/inbox` in any chat. The commands can take a minute to show
 up; restart Discord if they don't.
 
+**If something goes wrong,** reload the status page after trying. Its
+**Last use** line says what happened to the last thing from Discord: how fast
+it was answered, or the error, or that it came from an account not in
+`DISCORD_USERS`. Errors are also shown in Discord itself, to whoever sent
+it. If `/inbox` says *The application did not respond* and the **Last use**
+line doesn't change, Discord isn't reaching the worker at all: check the
+Interactions Endpoint URL.
+
+Discord gives up on an answer after three seconds. Filing normally takes a
+few dozen milliseconds, but if the inbox is ever slow, the reply shows as
+*thinking…* first and fills in once it's done.
+
 ### What it costs
 
 Nothing. No Claude call is made when something arrives — it's stored as you
@@ -338,13 +350,14 @@ spent.
   API. They cover the happy path, what does and doesn't get sent to Claude,
   every refusal (bad token, foreign origin, empty and oversized pastes), and
   the model misbehaving (wrong shape, refusal, rate limit, rejected key).
-- `test-inbox.mjs`: 89 assertions on the Discord inbox, with requests signed
+- `test-inbox.mjs`: 108 assertions on the Discord inbox, with requests signed
   by a real Ed25519 key made on the spot and the real inbox class over
   stand-in storage. They cover forged and tampered requests, strangers, each
   way in (`/inbox`, `for:`, the paste box, the message command), what's
   stored and echoed back, the board's list, remove and undo, telling a
-  stand-in Discord about the commands (and each way that can go wrong), and
-  the status page.
+  stand-in Discord about the commands (and each way that can go wrong), the
+  status page and its Last use line, answering when something crashes, and a
+  slow inbox answering *thinking…* in time and the real reply after.
 - `test-calendar.mjs`: 57 assertions on the calendar feeds against a fake
   Firestore that, like the real rules, turns away reads without a signed-in
   token, and a fake Firebase sign-in. They cover who gets in (no token set,

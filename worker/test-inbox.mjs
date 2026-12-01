@@ -273,6 +273,75 @@ eq('the fingerprint is steady', commandsVersion(), commandsVersion());
 eq('the note is kept apart from both inboxes', (await waiting('danni')).concat(await waiting('brendon')).some(i => !i.id || !String(i.id).match(/^\d{13}-/)), false);
 globalThis.fetch = realFetch;
 
+/* ---- every use is answered, and noted for the status page ---- */
+r = await discord(slash(DANNI, [{ name: 'task', value: 'Water the ferns' }]));
+page = await status();
+eq('the status page notes the last use and how fast it was answered', /✓ Last use: \/inbox, .* — answered in \d+ ms\./.test(page.text), true);
+eq('a good last use still reads all set', page.text.includes('All set.'), true);
+eq('it never shows what was sent', page.text.includes('Water the ferns'), false);
+
+r = await discord(slash(STRANGER, [{ name: 'task', value: 'Steal the crown' }]));
+page = await status();
+eq('a stranger turned away is flagged, in case it’s a wrong id', page.text.includes('isn’t in DISCORD_USERS'), true);
+eq('and the footer says the last use didn’t go through', page.text.includes('the last use didn’t go through'), true);
+
+const logged = [], realError = console.error;
+console.error = (...a) => logged.push(a);
+r = await discord({ type: 5, user: { id: DANNI }, data: { custom_id: 'inbox:danni', components: { broken: true } } });
+console.error = realError;
+eq('and it is logged for Cloudflare’s logs', logged.length, 1);
+eq('a crash still gets an answer, not silence', [r.status, r.body.type, r.body.data.flags], [200, 4, 64]);
+eq('and the answer says what went wrong', r.body.data.content.startsWith('Something went wrong at the quest board’s end: '), true);
+page = await status();
+eq('the status page shows the error too', /✗ Last use: the \/inbox paste box, .* — went wrong: /.test(page.text), true);
+
+/* A slow inbox: "thinking…" inside Discord's 3 seconds, the real reply after. */
+const slowEnv = (delay, base = ENV) => Object.assign({}, base, {
+  INBOX: {
+    idFromName: name => name,
+    get: () => ({ fetch: async (url, init) => {
+      if(String(url).endsWith('/add')) await new Promise(res => setTimeout(res, delay));
+      return inbox.fetch(new Request(url, init));
+    } })
+  }
+});
+const patches = [];
+let patchSays = () => new Response('{}', { status: 200 });
+globalThis.fetch = async (url, init = {}) => { patches.push({ url: String(url), method: init.method, body: init.body }); return patchSays(); };
+const inter = (user, options) => Object.assign(slash(user, options), { application_id: APP, token: 'tok-abc' });
+
+let pending = [];
+const ctx = { waitUntil: p => pending.push(p) };
+r = await discord(inter(DANNI, [{ name: 'task', value: 'Quick one' }]), { ctx });
+await Promise.all(pending);
+eq('a quick inbox answers straight away on Cloudflare too', [r.body.type, r.body.data.flags], [4, 64]);
+eq('and sends no late reply', patches.length, 0);
+
+pending = [];
+let t0 = Date.now();
+r = await discord(inter(DANNI, [{ name: 'task', value: 'Slow one *2' }]), { ctx, env: slowEnv(2600) });
+eq('a slow inbox says “thinking…” in time', [r.body.type, r.body.data.flags, Date.now() - t0 < 2900], [5, 64, true]);
+await Promise.all(pending);
+eq('then fills in the real reply', patches.map(p => [p.method, p.url]), [['PATCH', `https://discord.com/api/v10/webhooks/${APP}/tok-abc/messages/@original`]]);
+const late = JSON.parse(patches[0].body);
+eq('saying what went in, escaped, pinging nobody', [late.content.startsWith('📥 In your quest inbox: “Slow one \\*2”'), late.allowed_mentions], [true, { parse: [] }]);
+eq('and it really went in', (await waiting('danni')).at(-1).text, 'Slow one *2');
+page = await status();
+eq('the status page says it was slow but got there', /✓ Last use: \/inbox, .* — the inbox was slow \(\d+ ms\)/.test(page.text), true);
+
+pending = []; patches.length = 0;
+r = await discord(inter(BRENDON, [{ name: 'task', value: 'For you' }, { name: 'for', value: 'danni' }]), { ctx, env: slowEnv(2600) });
+eq('a slow one for someone else thinks out loud', [r.body.type, r.body.data.flags], [5, undefined]);
+await Promise.all(pending);
+eq('and the late reply names both people', JSON.parse(patches[0].body).content, '📥 Brendon put “For you” in Danni’s quest inbox.');
+
+pending = []; patches.length = 0;
+patchSays = () => new Response('{}', { status: 404 });
+r = await discord(inter(DANNI, [{ name: 'task', value: 'Too slow' }]), { ctx, env: slowEnv(2600) });
+await Promise.all(pending);
+eq('a late reply Discord won’t take is noted', (await status()).text.includes('Discord wouldn’t take the late reply (error 404)'), true);
+globalThis.fetch = realFetch;
+
 const junk = await inbox.fetch(new Request('https://inbox/list', { method: 'POST', body: 'null' }));
 eq('the inbox turns away a null body instead of crashing', junk.status, 400);
 

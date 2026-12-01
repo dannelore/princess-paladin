@@ -26,7 +26,8 @@ export const MAX_TEXT = 4000;
 export const MAX_ITEMS = 100;
 
 const ID_RE = /^\d{13}-[a-z0-9]{4,12}$/;
-const NOTE_KEY = 'note:commands';
+/* Notes the worker keeps about itself (see discord.js). */
+const NOTES = ['commands', 'last'];
 const keyFor = (who, id) => `item:${who}:${id}`;
 
 function newId(){
@@ -95,13 +96,15 @@ export class Inbox {
     catch { return Response.json({ error: 'bad request' }, { status: 400 }); }
     if(!body || typeof body !== 'object') return Response.json({ error: 'bad request' }, { status: 400 });
 
-    /* Besides the two piles, one note about the worker itself: how telling
-       Discord about the commands last went (see discord.js). It lives here
+    /* Besides the two piles, two notes about the worker itself, for the
+       status page: how telling Discord about the commands last went, and
+       how the last thing from Discord went (see discord.js). They live here
        because this is the worker's only storage. */
     const path = new URL(request.url).pathname;
-    if(path === '/note-get') return Response.json({ value: (await this.storage.get(NOTE_KEY)) || null });
-    if(path === '/note-set'){
-      await this.storage.put(NOTE_KEY, body.value);
+    if(path === '/note-get' || path === '/note-set'){
+      if(!NOTES.includes(body.key)) return Response.json({ error: 'no such note' }, { status: 404 });
+      if(path === '/note-get') return Response.json({ value: (await this.storage.get('note:' + body.key)) || null });
+      await this.storage.put('note:' + body.key, body.value);
       return Response.json({ ok: true });
     }
 
