@@ -110,6 +110,14 @@ const keyFail = await post({ text: 'x' });
 eq('a bad API key is reported as the helper failing', keyFail.status, 502);
 eq('and does not leak the reason', (await keyFail.json()).error.includes('rejected'), true);
 
+const noKey = await worker.fetch(new Request('https://helper.example/', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', 'Origin': 'https://princessandpaladin.com', 'X-PP-Token': 'sekrit' },
+  body: JSON.stringify({ text: 'x' })
+}), Object.assign({}, ENV, { ANTHROPIC_API_KEY: undefined }));
+eq('without an API key, tidy says it is switched off', [noKey.status, (await noKey.json()).error.includes('no Anthropic API key')], [501, true]);
+eq('and it still checks the token first', (await worker.fetch(new Request('https://helper.example/', { method: 'POST', body: '{}' }), Object.assign({}, ENV, { ANTHROPIC_API_KEY: undefined }))).status, 401);
+
 api.close();
 console.log(failed ? `\n${failed} of ${ran} failed` : `all ${ran} passed`);
 process.exit(failed ? 1 : 0);
