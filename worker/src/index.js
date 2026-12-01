@@ -180,13 +180,13 @@ async function inboxApi(request, env, origin, path){
 }
 
 export default {
-  async fetch(request, env){
+  async fetch(request, env, ctx){
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
     /* Discord signs its own requests and has no Origin or token; it is
        checked on its own terms in discord.js. */
-    if(path === '/discord') return handleDiscord(request, env);
+    if(path === '/discord') return handleDiscord(request, env, ctx);
 
     /* Calendar apps fetch these with a plain GET and no Origin, so they're
        sorted out before any of the paste helper's checks. */

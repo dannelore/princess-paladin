@@ -3,7 +3,7 @@
    Object is the real Inbox class over an in-memory stand-in for its
    storage, so nothing leaves this process. */
 import worker, { Inbox } from './src/index.js';
-import { COMMANDS, discordUsers } from './src/discord.js';
+import { COMMANDS, commandsVersion, discordUsers } from './src/discord.js';
 
 let failed = 0, ran = 0;
 const eq = (label, got, want) => {
@@ -52,7 +52,7 @@ const ENV = {
   INBOX
 };
 
-async function discord(payload, { signWith = keys.privateKey, tamper = false, env = ENV } = {}){
+async function discord(payload, { signWith = keys.privateKey, tamper = false, env = ENV, ctx } = {}){
   const body = JSON.stringify(payload);
   const ts = String(Math.floor(Date.now() / 1000));
   const sig = Buffer.from(await crypto.subtle.sign('Ed25519', signWith, new TextEncoder().encode(ts + body))).toString('hex');
@@ -60,7 +60,7 @@ async function discord(payload, { signWith = keys.privateKey, tamper = false, en
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Signature-Ed25519': sig, 'X-Signature-Timestamp': ts },
     body: tamper ? body.replace('Ring', 'Rang') : body
-  }), env);
+  }), env, ctx);
   return { status: res.status, body: res.status === 200 ? await res.json() : await res.text() };
 }
 
@@ -189,6 +189,92 @@ eq('and takes nothing more', (await waiting('brendon')).length, 100);
 /* ---- without the Durable Object bound ---- */
 const noInbox = await worker.fetch(new Request('https://helper.example/inbox?who=danni', { headers: { 'X-PP-Token': 'sekrit' } }), Object.assign({}, ENV, { INBOX: undefined }));
 eq('an unconfigured inbox says so instead of crashing', noInbox.status, 501);
+
+/* ---- telling Discord about the commands, and the status page ---- */
+const APP = '444444444444444444';
+const BOT = Object.assign({}, ENV, { DISCORD_BOT_TOKEN: 'bot-tok' });
+const status = async (env = ENV) => {
+  const res = await worker.fetch(new Request('https://helper.example/discord/'), env);
+  return { status: res.status, type: res.headers.get('content-type'), text: await res.text() };
+};
+const realFetch = globalThis.fetch;
+let calls = [], discordSays = () => new Response('[]', { status: 200 });
+globalThis.fetch = async (url, init = {}) => {
+  calls.push({ url: String(url), method: init.method, headers: init.headers, body: init.body });
+  return discordSays();
+};
+
+let page = await status();
+eq('a browser visit to /discord gets the status page', [page.status, page.type], [200, 'text/plain; charset=utf-8']);
+eq('it says the public key is in', page.text.includes('✓ Public key is in.'), true);
+eq('and whose accounts are allowed, by name', page.text.includes('✓ Discord accounts: Danni and Brendon.'), true);
+eq('without a bot token, it says where to get one', page.text.includes('✗ No bot token yet'), true);
+eq('and that it isn’t ready', page.text.includes('Fix the ✗ lines'), true);
+eq('it never shows the key or the account ids', [pub, DANNI, BRENDON].some(s => page.text.includes(s)), false);
+
+page = await status(Object.assign({}, ENV, { DISCORD_PUBLIC_KEY: '', DISCORD_USERS: 'danni,brendon', INBOX: undefined }));
+eq('an empty key is called out', page.text.includes('✗ No public key yet'), true);
+eq('account names without ids are called out', page.text.includes('none of it reads as an account'), true);
+eq('missing storage is called out, not a crash', page.text.includes('storage isn’t switched on'), true);
+page = await status(Object.assign({}, ENV, { DISCORD_PUBLIC_KEY: 'abc123' }));
+eq('a mangled key is called out', page.text.includes('doesn’t look right'), true);
+
+r = await discord({ type: 1, application_id: APP });
+eq('without a bot token, a PING still answers', r.body, { type: 1 });
+eq('and doesn’t call Discord', calls.length, 0);
+
+page = await status(BOT);
+eq('with a token but before the PING, it says to save the endpoint URL', page.text.includes('Discord hasn’t been told about /inbox yet'), true);
+eq('and never shows the token', page.text.includes('bot-tok'), false);
+
+r = await discord({ type: 1, application_id: APP }, { env: BOT });
+eq('with a bot token, a PING still answers', r.body, { type: 1 });
+eq('and tells Discord about the commands', calls.map(c => [c.method, c.url]), [['PUT', `https://discord.com/api/v10/applications/${APP}/commands`]]);
+eq('as the bot', calls[0].headers.Authorization, 'Bot bot-tok');
+eq('with exactly the commands in discord.js', JSON.parse(calls[0].body), COMMANDS);
+page = await status(BOT);
+eq('then the status page says Discord knows', page.text.includes('✓ Discord knows about /inbox (told '), true);
+eq('and that it’s all set', page.text.includes('All set.'), true);
+eq('and it stays set once the token is taken out', (await status()).text.includes('All set.'), true);
+
+calls = [];
+const waited = [];
+r = await discord({ type: 1, application_id: APP }, { env: BOT, ctx: { waitUntil: p => waited.push(p) } });
+eq('on Cloudflare it answers first and finishes the call after', [r.body, waited.length], [{ type: 1 }, 1]);
+await Promise.all(waited);
+eq('and the call still happens', calls.length, 1);
+
+calls = [];
+r = await discord({ type: 1 }, { env: BOT });
+eq('a PING with no app id calls nobody', [r.body, calls.length], [{ type: 1 }, 0]);
+r = await discord({ type: 1, application_id: APP }, { env: BOT, signWith: otherKeys.privateKey });
+eq('a forged PING calls nobody', [r.status, calls.length], [401, 0]);
+
+discordSays = () => new Response('{"message":"401: Unauthorized"}', { status: 401 });
+await discord({ type: 1, application_id: APP }, { env: BOT });
+page = await status(BOT);
+eq('a refused token is explained', page.text.includes('✗ Discord turned the bot token down'), true);
+eq('and it isn’t called ready', page.text.includes('All set.'), false);
+
+discordSays = () => { throw new TypeError('network down'); };
+await discord({ type: 1, application_id: APP }, { env: BOT });
+eq('Discord being unreachable is explained', (await status(BOT)).text.includes('Couldn’t reach Discord'), true);
+
+discordSays = () => new Response('{}', { status: 403 });
+await discord({ type: 1, application_id: APP }, { env: BOT });
+eq('any other refusal gives the error number', (await status(BOT)).text.includes('error 403'), true);
+
+discordSays = () => new Response('[]', { status: 200 });
+await discord({ type: 1, application_id: APP }, { env: BOT });
+await storage.put('note:commands', Object.assign(await storage.get('note:commands'), { version: 'older' }));
+page = await status(BOT);
+eq('when the commands change, it says to tell Discord again', page.text.includes('The commands have changed since then.'), true);
+eq('the fingerprint is steady', commandsVersion(), commandsVersion());
+eq('the note is kept apart from both inboxes', (await waiting('danni')).concat(await waiting('brendon')).some(i => !i.id || !String(i.id).match(/^\d{13}-/)), false);
+globalThis.fetch = realFetch;
+
+const junk = await inbox.fetch(new Request('https://inbox/list', { method: 'POST', body: 'null' }));
+eq('the inbox turns away a null body instead of crashing', junk.status, 400);
 
 /* ---- the commands as registered ---- */
 eq('two commands: /inbox and the message one', COMMANDS.map(c => [c.type, c.name]), [[1, 'inbox'], [3, 'Add to quest inbox']]);

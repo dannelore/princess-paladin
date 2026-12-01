@@ -23,7 +23,9 @@
    Discord (!high, #home, @fri…) comes through untouched and is understood
    there.
 
-   Setting it up — the Discord app, the two secrets, registering the
+   GET /discord in a browser shows how the setup is going, in plain words.
+
+   Setting it up — the Discord app, its secrets, telling Discord about the
    commands: see worker/README.md.
    ========================================================================== */
 
@@ -141,7 +143,105 @@ async function file(env, sender, target, text, link){
   return say(`📥 ${PEOPLE[sender]} put ${preview(text)} in ${PEOPLE[target]}’s quest inbox.`, { quiet: false });
 }
 
-export async function handleDiscord(request, env){
+/* ---------- telling Discord about the commands ----------
+   Discord only offers /inbox once it's been told the command exists. With
+   DISCORD_BOT_TOKEN set as a secret, the worker does that itself each time
+   Discord checks the endpoint — the PING it sends when the Interactions
+   Endpoint URL is saved in the Developer Portal — so setting up needs no
+   terminal. (npm run register does the same from a terminal, for anyone
+   who'd rather not keep the token on the worker.)
+
+   How it went is kept in the inbox's storage so GET /discord can say. */
+const API = 'https://discord.com/api/v10';
+
+/* A short fingerprint of the commands, so the status page can tell when the
+   ones in this file have changed since Discord was last told. */
+export function commandsVersion(){
+  let h = 5381;
+  for(const ch of JSON.stringify(COMMANDS)) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0;
+  return h.toString(36);
+}
+
+async function note(env, op, value){
+  if(!env.INBOX) return null;
+  try { return (await inboxCall(env, op, { value })).data.value || null; }
+  catch { return null; }
+}
+
+export async function registerCommands(env, appId){
+  let result;
+  try {
+    const res = await fetch(`${API}/applications/${appId}/commands`, {
+      method: 'PUT',
+      headers: {
+        'Authorization': `Bot ${env.DISCORD_BOT_TOKEN}`,
+        'Content-Type': 'application/json',
+        'User-Agent': 'DiscordBot (https://princessandpaladin.com, 1)'
+      },
+      body: JSON.stringify(COMMANDS)
+    });
+    result = { ok: res.ok, status: res.status };
+  } catch {
+    result = { ok: false, status: 0 };
+  }
+  result.at = new Date().toISOString();
+  result.version = commandsVersion();
+  await note(env, 'note-set', result);
+  return result;
+}
+
+/* ---------- GET /discord: how the setup's going, in plain words ----------
+   Says which settings are in, never what they are. */
+const when = iso => String(iso || '').slice(0, 16).replace('T', ' ') + ' UTC';
+
+async function statusPage(env){
+  const lines = [];
+  const good = s => lines.push('✓ ' + s), bad = s => lines.push('✗ ' + s), aside = s => lines.push('· ' + s);
+  let ready = true;
+
+  const key = String(env.DISCORD_PUBLIC_KEY || '').trim();
+  if(!key){ ready = false; bad('No public key yet. Add DISCORD_PUBLIC_KEY: Discord Developer Portal → your app → General Information → Public Key.'); }
+  else if(!/^[0-9a-f]{64}$/i.test(key)){ ready = false; bad('DISCORD_PUBLIC_KEY doesn’t look right — it should be 64 letters and numbers. Copy it again from General Information → Public Key.'); }
+  else good('Public key is in.');
+
+  const people = Object.values(discordUsers(env));
+  if(!String(env.DISCORD_USERS || '').trim()){ ready = false; bad('No Discord accounts yet. Add DISCORD_USERS, like 123456789012345678=danni,234567890123456789=brendon'); }
+  else if(!people.length){ ready = false; bad('DISCORD_USERS is in, but none of it reads as an account. It should look like 123456789012345678=danni,234567890123456789=brendon'); }
+  else good(`Discord accounts: ${[...new Set(people)].map(p => PEOPLE[p]).join(' and ')}.`);
+
+  if(!env.INBOX){ ready = false; bad('The inbox’s storage isn’t switched on. It comes with a normal deploy — see worker/README.md.'); }
+
+  const last = await note(env, 'note-get');
+  const hasToken = !!String(env.DISCORD_BOT_TOKEN || '').trim();
+  if(last && last.ok){
+    good(`Discord knows about /inbox (told ${when(last.at)}).`);
+    if(last.version !== commandsVersion()){
+      aside('The commands have changed since then. To tell Discord again, add a / to the end of the Interactions Endpoint URL in the Developer Portal (or take it off) and save.');
+    }
+  } else {
+    ready = false;
+    if(!hasToken) bad('No bot token yet, so the worker can’t add /inbox to Discord. Add DISCORD_BOT_TOKEN: Developer Portal → your app → Bot → Reset Token.');
+    else good('Bot token is in.');
+    if(!last){
+      if(hasToken) bad('Discord hasn’t been told about /inbox yet. In the Developer Portal, General Information → Interactions Endpoint URL: put in this page’s address and save. The worker tells Discord then.');
+    } else if(last.status === 401){
+      bad(`Discord turned the bot token down (${when(last.at)}). Reset it on the Bot page, put the new one in DISCORD_BOT_TOKEN, then save the Interactions Endpoint URL again (add or take off a / at the end).`);
+    } else if(last.status === 0){
+      bad(`Couldn’t reach Discord to add /inbox (${when(last.at)}). Save the Interactions Endpoint URL again (add or take off a / at the end) to retry.`);
+    } else {
+      bad(`Discord said no when the worker tried to add /inbox (${when(last.at)}, error ${last.status}). Check the bot token is from this same app, then save the Interactions Endpoint URL again (add or take off a / at the end).`);
+    }
+  }
+
+  const text = ['Quest inbox — the Discord side', '', ...lines, '',
+    ready ? 'All set. Install the app to your accounts (Developer Portal → Installation) and type /inbox in any chat.'
+          : 'Fix the ✗ lines, then reload this page.'
+  ].join('\n');
+  return new Response(text + '\n', { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
+
+export async function handleDiscord(request, env, ctx){
+  if(request.method === 'GET') return statusPage(env);
   if(request.method !== 'POST') return new Response('Discord posts here.', { status: 405 });
 
   const body = await request.text();
@@ -157,7 +257,16 @@ export async function handleDiscord(request, env){
   try { i = JSON.parse(body); }
   catch { return new Response('Bad JSON.', { status: 400 }); }
 
-  if(i.type === T.PING) return json({ type: R.PONG });
+  if(i.type === T.PING){
+    /* Discord checks the endpoint when its URL is saved: the moment to tell
+       it about the commands. Done after answering, so the check never waits
+       on it. */
+    if(String(env.DISCORD_BOT_TOKEN || '').trim() && /^\d{5,25}$/.test(String(i.application_id || ''))){
+      const job = registerCommands(env, i.application_id);
+      if(ctx && ctx.waitUntil) ctx.waitUntil(job); else await job;
+    }
+    return json({ type: R.PONG });
+  }
 
   const userId = (i.member && i.member.user && i.member.user.id) || (i.user && i.user.id);
   const sender = discordUsers(env)[userId];

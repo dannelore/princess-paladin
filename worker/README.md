@@ -33,6 +33,21 @@ which the database rules let read three named documents and never write.
 You need a Cloudflare account (the free tier is plenty) and an Anthropic API
 key from [console.anthropic.com](https://console.anthropic.com/).
 
+**Without a terminal.** In the Cloudflare dashboard: **Workers & Pages →
+Create → Import a repository → GitHub**, pick this repo, and set **Project
+name** to `pp-paste-helper`, **Root directory** to `worker`, and leave the
+build command empty and the deploy command as `npx wrangler deploy`. Deploy.
+From then on Cloudflare redeploys by itself whenever `main` changes.
+
+Secrets then go in on the worker's **Settings → Variables and Secrets →
+Add**. Always pick type **Secret**, even for things that aren't really
+secret: each redeploy from GitHub clears plain-text variables that aren't in
+`wrangler.toml`, but leaves secrets alone. The two below are
+`ANTHROPIC_API_KEY` and `PP_TOKEN` (a long password you make up — keep it,
+you type it into the board in a moment).
+
+**With a terminal:**
+
 ```bash
 cd worker
 npm install
@@ -223,29 +238,37 @@ inbox uses the same worker and token.
 
 ### Setting it up
 
-About ten minutes, once. You need the worker deployed already (above).
+About ten minutes, once. You need the worker deployed already (above), and
+nothing here needs a terminal.
 
 **1. Make the Discord app.** Go to the
 [Discord Developer Portal](https://discord.com/developers/applications) →
 **New Application**. Call it something like *Quest Inbox* — that's the name
-you'll see next to its replies. On **General Information**, keep the tab
-open: you need the **Application ID** and the **Public Key** from it.
+you'll see next to its replies.
 
-**2. Give the worker the public key and your two Discord accounts.** To find
-a Discord user ID: Discord **Settings → Advanced → Developer Mode** on, then
-right-click a name → **Copy User ID**. Get both of yours.
+**2. Give the worker four secrets.** In the Cloudflare dashboard, on the
+worker's **Settings → Variables and Secrets → Add**, type **Secret** each
+time (see above for why):
 
-```bash
-cd worker
-npx wrangler secret put DISCORD_PUBLIC_KEY    # paste the Public Key
-npx wrangler secret put DISCORD_USERS         # e.g. 123456789012345678=danni,234567890123456789=brendon
-npx wrangler deploy
-```
+| Name | What goes in it |
+| --- | --- |
+| `DISCORD_PUBLIC_KEY` | Developer Portal → your app → **General Information → Public Key** |
+| `DISCORD_USERS` | Your two Discord accounts, like `123456789012345678=danni,234567890123456789=brendon` |
+| `DISCORD_BOT_TOKEN` | Developer Portal → your app → **Bot → Reset Token** |
+| `PP_TOKEN` | If it isn't in already: a long password you make up |
 
-`DISCORD_USERS` is who's allowed to use it and whose inbox each person's
-`/inbox` lands in. Anyone else who somehow gets the command gets a polite no.
-This deploy also creates the inbox's storage (a Durable Object — see
-`wrangler.toml`); there's nothing to create by hand.
+To find a Discord user ID: Discord **Settings → Advanced → Developer Mode**
+on, then right-click a name → **Copy User ID**. `DISCORD_USERS` is who's
+allowed to use it and whose inbox each person's `/inbox` lands in. Anyone
+else who somehow gets the command gets a polite no.
+
+The bot token is only used to tell Discord what the commands are (step 3).
+Once `/inbox` shows up you can delete it; you'd need it back only if the
+commands in `src/discord.js` ever change.
+
+From a terminal it's `npx wrangler secret put DISCORD_PUBLIC_KEY` and so on
+for each; leave out `DISCORD_BOT_TOKEN` and use `npm run register` in step 3
+instead if you'd rather the worker never had it.
 
 **3. Point Discord at the worker.** Back on **General Information**, set
 **Interactions Endpoint URL** to your worker's URL with `/discord` on the end:
@@ -255,27 +278,26 @@ https://pp-paste-helper.<your-subdomain>.workers.dev/discord
 ```
 
 Save. Discord checks it straight away; if it refuses, the public key is wrong
-or the deploy hasn't finished.
+or the deploy hasn't finished. That check is also when the worker tells
+Discord about `/inbox` and **Add to quest inbox**.
 
-**4. Register the commands.** On the **Bot** page, **Reset Token** and copy
-it. Then:
+**Check it:** open that same address in a browser. It lists what's in and
+what isn't, in plain words, with what to do about each ✗ — and never shows
+the secrets themselves. When it says **All set**, carry on.
 
-```bash
-npm run register
-```
+If it ever needs telling again (it'll say so), add a `/` to the end of the
+Interactions Endpoint URL, or take it off, and save — the worker treats both
+the same, and saving makes Discord check again.
 
-It asks for the Application ID and the bot token. The token is used for that
-one call and not saved anywhere — the worker never has it. Run this again only
-if the commands in `src/discord.js` change.
-
-**5. Install it to your accounts.** On the **Installation** page, under
+**4. Install it to your accounts.** On the **Installation** page, under
 **Installation Contexts**, tick **User Install**. Set **Install Link** to
 *Discord Provided Link*, and under **Default Install Settings → User
 Install**, make sure the scope is `applications.commands`. Copy the install
 link, open it, and choose **Add to My Apps**. Send the link to the other one
 of you to do the same.
 
-That's it: type `/inbox` in any chat.
+That's it: type `/inbox` in any chat. The commands can take a minute to show
+up; restart Discord if they don't.
 
 ### What it costs
 
@@ -290,7 +312,12 @@ while it's on screen.
 - Every request to `/discord` must carry Discord's signature, checked
   against `DISCORD_PUBLIC_KEY`. Anything else gets a 401 before it's read.
 - Only the Discord accounts in `DISCORD_USERS` can add anything. To change
-  them, `wrangler secret put DISCORD_USERS` again — no redeploy needed.
+  them, edit the secret (or `wrangler secret put DISCORD_USERS` again).
+- The bot token is only ever sent to Discord, to set the commands, and only
+  after Discord's own signed check. The app has no bot in any server. Delete
+  `DISCORD_BOT_TOKEN` once `/inbox` works if you'd rather it weren't there.
+- The status page at `/discord` says which settings are in, never what they
+  are.
 - The board's side (`/inbox`) sits behind the same origin list and
   `PP_TOKEN` as the paste helper.
 - Replies never ping anyone, whatever the text says (`@everyone` included).
@@ -311,11 +338,13 @@ spent.
   API. They cover the happy path, what does and doesn't get sent to Claude,
   every refusal (bad token, foreign origin, empty and oversized pastes), and
   the model misbehaving (wrong shape, refusal, rate limit, rejected key).
-- `test-inbox.mjs`: 56 assertions on the Discord inbox, with requests signed
+- `test-inbox.mjs`: 89 assertions on the Discord inbox, with requests signed
   by a real Ed25519 key made on the spot and the real inbox class over
   stand-in storage. They cover forged and tampered requests, strangers, each
   way in (`/inbox`, `for:`, the paste box, the message command), what's
-  stored and echoed back, and the board's list, remove and undo.
+  stored and echoed back, the board's list, remove and undo, telling a
+  stand-in Discord about the commands (and each way that can go wrong), and
+  the status page.
 - `test-calendar.mjs`: 57 assertions on the calendar feeds against a fake
   Firestore that, like the real rules, turns away reads without a signed-in
   token, and a fake Firebase sign-in. They cover who gets in (no token set,

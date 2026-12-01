@@ -26,6 +26,7 @@ export const MAX_TEXT = 4000;
 export const MAX_ITEMS = 100;
 
 const ID_RE = /^\d{13}-[a-z0-9]{4,12}$/;
+const NOTE_KEY = 'note:commands';
 const keyFor = (who, id) => `item:${who}:${id}`;
 
 function newId(){
@@ -92,10 +93,22 @@ export class Inbox {
     let body;
     try { body = await request.json(); }
     catch { return Response.json({ error: 'bad request' }, { status: 400 }); }
+    if(!body || typeof body !== 'object') return Response.json({ error: 'bad request' }, { status: 400 });
+
+    /* Besides the two piles, one note about the worker itself: how telling
+       Discord about the commands last went (see discord.js). It lives here
+       because this is the worker's only storage. */
+    const path = new URL(request.url).pathname;
+    if(path === '/note-get') return Response.json({ value: (await this.storage.get(NOTE_KEY)) || null });
+    if(path === '/note-set'){
+      await this.storage.put(NOTE_KEY, body.value);
+      return Response.json({ ok: true });
+    }
+
     const who = body.who;
     if(!PEOPLE[who]) return Response.json({ error: 'no such inbox' }, { status: 404 });
 
-    switch(new URL(request.url).pathname){
+    switch(path){
       case '/list':    return Response.json({ items: await list(this.storage, who) });
       case '/add':     return Response.json(await add(this.storage, who, body.item || {}));
       case '/remove':  return Response.json(await remove(this.storage, who, body.ids));
