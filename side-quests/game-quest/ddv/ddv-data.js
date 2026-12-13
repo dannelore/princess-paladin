@@ -109,6 +109,7 @@ const Q=[
 ["merlin--the-palace-of-time","Base Game","Merlin","Eternity Isle","The Palace of Time"],
 ["merlin--jafar-s-laboratory","Base Game","Merlin","Eternity Isle","Jafar's Laboratory"],
 ["merlin--the-now-and-then","Base Game","Merlin","Eternity Isle","The Now and Then"],
+["merlin--the-floating-festival","Base Game","Merlin","Winter Floating Festival","The Floating Festival!"],
 ["wall-e--the-shy-little-robot","Base Game","WALL-E","","The Shy Little Robot"],
 ["wall-e--it-s-good-to-be-home","Base Game","WALL-E","","It's Good to Be Home!"],
 ["wall-e--village-project-the-garden","Base Game","WALL-E","","Village Project: The Garden"],
@@ -213,6 +214,7 @@ const Q=[
 ["stitch--very-sleepy-stitch","Base Game","Stitch","","Very Sleepy Stitch"],
 ["stitch--stitch-s-hobby","Base Game","Stitch","","Stitch's Hobby"],
 ["stitch--making-music","Base Game","Stitch","","Making Music"],
+["stitch--stitching-memories","Base Game","Stitch","","Stitching Memories"],
 ["olaf--the-great-blizzard","Base Game","Olaf","","The Great Blizzard"],
 ["olaf--a-place-for-joy","Base Game","Olaf","","A Place For Joy"],
 ["olaf--olaf-a-story-to-tell","Base Game","Olaf","","A Story to Tell"],
@@ -452,6 +454,10 @@ const Q=[
 ["oogie-boogie--rescue-mission","Base Game","Oogie Boogie","","Rescue Mission"],
 ["oogie-boogie--let-the-games-begin","Base Game","Oogie Boogie","","Let the Games Begin"],
 ["oogie-boogie--oogie-boogie-s-big-game","Base Game","Oogie Boogie","","Oogie Boogie's Big Game"],
+["lilo--operation-good-neighbor","Base Game","Lilo","","Operation: Good Neighbor"],
+["lilo--a-fishy-forecast","Base Game","Lilo","","A Fishy Forecast"],
+["lilo--everybody-dance","Base Game","Lilo","","Everybody Dance!"],
+["lilo--ohana-means-everyone","Base Game","Lilo","","'Ohana Means EVERYONE"],
 ["jafar--the-secrets-of-eternity-isles","A Rift in Time","Jafar","","The Secrets of Eternity Isle"],
 ["jafar--the-flying-metal-nuisance","A Rift in Time","Jafar","","The Flying Metal Nuisance"],
 ["jafar--the-sands-in-the-hourglass","A Rift in Time","Jafar","","The Sands In The Hourglass"],
@@ -617,6 +623,51 @@ const Q=[
 ["piglet--after-the-rain","Honeyglow Woods","Piglet","","After the Rain"],
 ["piglet--collecting-little-wins","Honeyglow Woods","Piglet","","Collecting Little Wins"],
 ["piglet--piglet-the-caretaker","Honeyglow Woods","Piglet","","Piglet the Caretaker"],
+["ursula--just-keep-swimming","The Keepsake Sea","Ursula","","Just Keep Swimming"],
+["milo--a-kingdom-across-the-sea","The Keepsake Sea","Milo","","A Kingdom Across the Sea"],
+["milo--sunken-echo-the-binoculars","The Keepsake Sea","Milo","Starts during Milo's A Kingdom Across the Sea","Sunken Echo: The Binoculars"],
+["milo--the-four-guardians","The Keepsake Sea","Milo","","The Four Guardians"],
+["milo--field-research","The Keepsake Sea","Milo","","Field Research"],
+["milo--the-ungrateful-dead","The Keepsake Sea","Milo","","The Ungrateful Dead"],
+["milo--mssng-lttrs","The Keepsake Sea","Milo","","Mssng Lttrs"],
+["milo--the-curious-curator","The Keepsake Sea","Milo","","The Curious Curator"],
+["milo--sunken-echo-the-rain-boots","The Keepsake Sea","Milo","Sunken Echoes","Sunken Echo: The Rain Boots"],
+["milo--sunken-echo-first-aid-kit","The Keepsake Sea","Milo","Sunken Echoes","Sunken Echo: First Aid Kit"],
+["milo--sunken-echo-the-helmet","The Keepsake Sea","Milo","Sunken Echoes","Sunken Echo: The Helmet"],
+["milo--sunken-echo-the-art-supplies","The Keepsake Sea","Milo","Sunken Echoes","Sunken Echo: The Art Supplies"],
+["milo--sunken-echo-the-fancy-hat","The Keepsake Sea","Milo","Sunken Echoes","Sunken Echo: The Fancy Hat"],
+["milo--sunken-echo-the-cookie-cutters","The Keepsake Sea","Milo","Sunken Echoes","Sunken Echo: The Cookie Cutters"],
+["milo--sunken-echo-the-pool-floatie","The Keepsake Sea","Milo","Sunken Echoes","Sunken Echo: The Pool Floatie"],
+["milo--sunken-echo-the-seashell","The Keepsake Sea","Milo","Sunken Echoes","Sunken Echo: The Seashell"],
+["milo--sunken-echo-the-most-valuable-treasure","The Keepsake Sea","Milo","Sunken Echoes","Sunken Echo: The Most Valuable Treasure"],
+["ariel--undersea-reunion","The Keepsake Sea","Ariel","","Undersea Reunion"],
+["captain-jack-sparrow--captain-of-the-dead","The Keepsake Sea","Captain Jack Sparrow","","Captain of the Dead"],
+["captain-jack-sparrow--the-enchanted-ship","The Keepsake Sea","Captain Jack Sparrow","","The Enchanted Ship"],
+["captain-jack-sparrow--bring-me-that-horizon","The Keepsake Sea","Captain Jack Sparrow","","Bring Me That Horizon"],
+["captain-jack-sparrow--shellfish-behavior","The Keepsake Sea","Captain Jack Sparrow","","Shellfish Behavior"],
+["captain-jack-sparrow--not-all-treasure-is-gold","The Keepsake Sea","Captain Jack Sparrow","","Not All Treasure Is Gold"],
+["captain-jack-sparrow--them-crooked-pirates","The Keepsake Sea","Captain Jack Sparrow","","Them Crooked Pirates"],
+["megara--a-slippery-situation","The Keepsake Sea","Megara","","A Slippery Situation"],
+["megara--a-piece-of-cake","The Keepsake Sea","Megara","","A Piece of Cake"],
+["megara--the-statue-s-secret","The Keepsake Sea","Megara","","The Statue's Secret"],
+["megara--oceans-of-truth","The Keepsake Sea","Megara","","Oceans of Truth"],
+["megara--the-unbreakable-parchment","The Keepsake Sea","Megara","","The Unbreakable Parchment"],
+["megara--worst-pirates-ever","The Keepsake Sea","Megara","","Worst! Pirates! Ever!"],
+["captain-hook--donut-of-destiny","The Keepsake Sea","Captain Hook","","Donut of Destiny"],
+["captain-hook--i-caaaaaannn-speeeaaaaaaakkkk-wwwhhaaaaaleeee","The Keepsake Sea","Captain Hook","","I CaaAAAannn SpeeeaAAAAAAKKkk WWWHHAAAAALEeee!!!"],
+["captain-hook--no-pirates-allowed","The Keepsake Sea","Captain Hook","","No Pirates Allowed"],
+["captain-hook--smeecoming-smee","The Keepsake Sea","Captain Hook","","Smeecoming Smee"],
+["captain-hook--the-calamitous-crew","The Keepsake Sea","Captain Hook","","The Calamitous Crew"],
+["captain-hook--the-treasure-trap","The Keepsake Sea","Captain Hook","","The Treasure Trap"],
+["captain-hook--hook-s-souvenirs","The Keepsake Sea","Captain Hook","","Hook's Souvenirs"],
+["wendy--the-pinky-promise","The Keepsake Sea","Wendy","","The Pinky Promise"],
+["wendy--the-forgotten-throne-room","The Keepsake Sea","Wendy","","The Forgotten Throne Room"],
+["wendy--forging-friendships","The Keepsake Sea","Wendy","","Forging Friendships"],
+["wendy--you-have-to-believe","The Keepsake Sea","Wendy","","You Have to Believe"],
+["wendy--journal-to-adventure","The Keepsake Sea","Wendy","","Journal to Adventure"],
+["wendy--picture-perfect","The Keepsake Sea","Wendy","","Picture Perfect"],
+["wendy--a-villainous-twist","The Keepsake Sea","Wendy","","A Villainous Twist"],
+["wendy--back-to-page-one","The Keepsake Sea","Wendy","","Back to Page One"],
 ["secret-potatoes--golden-potato","Secret Quests","Secret Potatoes","","Golden Potato Quest"],
 ["secret-potatoes--red-potato","Secret Quests","Secret Potatoes","","Red Potato Quest"],
 ["secret-potatoes--orange-potato","Secret Quests","Secret Potatoes","","Orange Potato Quest"],
@@ -657,7 +708,8 @@ for(let i=Q.length-1;i>=0;i--)if(NOT_OWNED_BUNDLES.includes(Q[i][2])||PAST_EVENT
 /* Friendship level a villager's quest needs before it starts, by quest id,
    from the Dreamlight Valley Wiki (Oct 25, 2026). 0 means no friendship
    level (story or realm quests). Storybook Vale and Wishblossom Ranch from
-   the same pages on Nov 16, 2026. A villager's quest that isn't listed is
+   the same pages on Nov 16, 2026; Lilo, Stitching Memories and The Keepsake
+   Sea from the wiki on Dec 13, 2026. A villager's quest that isn't listed is
    treated as needing level 10, so the to-do list never suggests one that
    isn't open yet. */
 const FRIEND_REQ={
@@ -698,7 +750,58 @@ const FRIEND_REQ={
   "tigger--bounce-up-never-down":0,"tigger--the-balloon-family":0,"tigger--fun-fun-fun":0,"tigger--test-your-strength":0,"tigger--catch-the-lucky-lily-pad":0,"tigger--solve-the-puzzle":0,"tigger--a-honey-of-a-problem":0,"tigger--terribly-twitchy-tigger":4,"tigger--woozle-bamboozle":7,"tigger--a-tiggerific-day":10,
   "daisy-duck--wishblossom-fair-horse-beauty-contest":0,
   "mulan--wishblossom-fair-riding-demonstration":0,
-  "tiana--wishblossom-fair-cooking-competition":0
+  "tiana--wishblossom-fair-cooking-competition":0,
+  "stitch--stitching-memories":0,
+  "merlin--the-floating-festival":0,
+  "lilo--operation-good-neighbor":2,
+  "lilo--a-fishy-forecast":4,
+  "lilo--everybody-dance":7,
+  "lilo--ohana-means-everyone":10,
+  "ursula--just-keep-swimming":0,
+  "milo--a-kingdom-across-the-sea":0,
+  "milo--sunken-echo-the-binoculars":0,
+  "milo--the-four-guardians":0,
+  "milo--field-research":0,
+  "milo--the-ungrateful-dead":4,
+  "milo--mssng-lttrs":7,
+  "milo--the-curious-curator":10,
+  "milo--sunken-echo-the-rain-boots":0,
+  "milo--sunken-echo-first-aid-kit":0,
+  "milo--sunken-echo-the-helmet":0,
+  "milo--sunken-echo-the-art-supplies":0,
+  "milo--sunken-echo-the-fancy-hat":0,
+  "milo--sunken-echo-the-cookie-cutters":0,
+  "milo--sunken-echo-the-pool-floatie":0,
+  "milo--sunken-echo-the-seashell":0,
+  "milo--sunken-echo-the-most-valuable-treasure":0,
+  "ariel--undersea-reunion":0,
+  "captain-jack-sparrow--captain-of-the-dead":0,
+  "captain-jack-sparrow--the-enchanted-ship":0,
+  "captain-jack-sparrow--bring-me-that-horizon":0,
+  "captain-jack-sparrow--shellfish-behavior":4,
+  "captain-jack-sparrow--not-all-treasure-is-gold":7,
+  "captain-jack-sparrow--them-crooked-pirates":10,
+  "megara--a-slippery-situation":0,
+  "megara--a-piece-of-cake":0,
+  "megara--the-statue-s-secret":0,
+  "megara--oceans-of-truth":4,
+  "megara--the-unbreakable-parchment":7,
+  "megara--worst-pirates-ever":10,
+  "captain-hook--donut-of-destiny":0,
+  "captain-hook--i-caaaaaannn-speeeaaaaaaakkkk-wwwhhaaaaaleeee":0,
+  "captain-hook--no-pirates-allowed":0,
+  "captain-hook--smeecoming-smee":0,
+  "captain-hook--the-calamitous-crew":4,
+  "captain-hook--the-treasure-trap":7,
+  "captain-hook--hook-s-souvenirs":10,
+  "wendy--the-pinky-promise":0,
+  "wendy--the-forgotten-throne-room":0,
+  "wendy--forging-friendships":0,
+  "wendy--you-have-to-believe":0,
+  "wendy--journal-to-adventure":0,
+  "wendy--picture-perfect":4,
+  "wendy--a-villainous-twist":7,
+  "wendy--back-to-page-one":10
 };
 /* What else a quest needs first, from the same wiki pages: villagers to have
    met (by key), at a level ("pumbaa@10"), or quests to have finished (by
@@ -706,6 +809,7 @@ const FRIEND_REQ={
    nothing; the Quest Flow shows them all, as ticks once done. */
 const NEEDS={
   "timon--drawings":["timon"],
+  "stitch--stitching-memories":["stitch"],
   "lady--the-spaghetti-incident":["lady"],
   "merlin--a-creepy-crawly-mystery":["pumbaa@10","timon@9","pumbaa--down-to-earth","timon--the-timon-talk"],
   "merlin--the-infestation-finale":["timon--the-infestation-pt-1"],
@@ -845,7 +949,34 @@ const NEEDS={
   "scrooge-mcduck--water-tower-of-terror":["goofy--wheel-big-trouble"],
   "tinker-bell--home-is-where-the-heart-is":["tinker-bell--the-decay","tinker-bell--crystal-cavern-pixie-acres","tigger--fun-fun-fun"],
   "tinker-bell--tink-s-trinkets":["olaf","fairy-godmother","buzz-lightyear","stitch"],
-  "tinker-bell--time-to-fly":["peter-pan"]
+  "tinker-bell--time-to-fly":["peter-pan"],
+  "lilo--a-fishy-forecast":["moana"],
+  "lilo--everybody-dance":["the-beast","mirabel"],
+  "lilo--ohana-means-everyone":["cinderella"],
+  "milo--a-kingdom-across-the-sea":["ursula--just-keep-swimming"],
+  "ariel--undersea-reunion":["milo--the-four-guardians"],
+  "captain-jack-sparrow--captain-of-the-dead":["milo--the-four-guardians"],
+  "megara--a-slippery-situation":["captain-jack-sparrow--the-enchanted-ship"],
+  "captain-hook--donut-of-destiny":["megara--a-piece-of-cake"],
+  "wendy--the-pinky-promise":["captain-hook--no-pirates-allowed"],
+  "milo--sunken-echo-the-rain-boots":["milo--the-four-guardians"],
+  "milo--sunken-echo-first-aid-kit":["captain-jack-sparrow--captain-of-the-dead"],
+  "milo--sunken-echo-the-helmet":["captain-jack-sparrow--the-enchanted-ship"],
+  "milo--sunken-echo-the-art-supplies":["megara--a-piece-of-cake"],
+  "milo--sunken-echo-the-fancy-hat":["captain-hook--donut-of-destiny"],
+  "milo--sunken-echo-the-cookie-cutters":["captain-hook--i-caaaaaannn-speeeaaaaaaakkkk-wwwhhaaaaaleeee"],
+  "milo--sunken-echo-the-pool-floatie":["wendy--the-pinky-promise"],
+  "milo--sunken-echo-the-seashell":["wendy--the-forgotten-throne-room"],
+  "milo--sunken-echo-the-most-valuable-treasure":["wendy--you-have-to-believe"],
+  "milo--mssng-lttrs":["jack-skellington"],
+  "milo--the-curious-curator":["moana"],
+  "captain-jack-sparrow--them-crooked-pirates":["captain-hook","wendy"],
+  "megara--oceans-of-truth":["wendy"],
+  "megara--the-unbreakable-parchment":["hercules","mushu","mulan"],
+  "megara--worst-pirates-ever":["tiana"],
+  "captain-hook--the-calamitous-crew":["sulley","mike-wazowski","remy"],
+  "captain-hook--hook-s-souvenirs":["peter-pan"],
+  "wendy--picture-perfect":["olaf","vanellope-von-schwee"]
 };
 /* Areas of the Storybook Vale you open by spending Storybook Magic, which the
    tracker can't see for itself, so each is a to-do of its own to tick off.
@@ -1116,10 +1247,61 @@ const STEPS={
   "tigger--solve-the-puzzle":[11,0,20],
   "daisy-duck--wishblossom-fair-horse-beauty-contest":[7,0,4],
   "mulan--wishblossom-fair-riding-demonstration":[4,0,10],
-  "tiana--wishblossom-fair-cooking-competition":[10,0,0]
+  "tiana--wishblossom-fair-cooking-competition":[10,0,0],
+  "ursula--just-keep-swimming":[21,0,60],
+  "milo--a-kingdom-across-the-sea":[26,0,0],
+  "milo--sunken-echo-the-binoculars":[8,0,0],
+  "milo--the-four-guardians":[33,0,20],
+  "ariel--undersea-reunion":[12,0,6],
+  "milo--sunken-echo-the-rain-boots":[9,0,0],
+  "captain-jack-sparrow--captain-of-the-dead":[30,0,8],
+  "milo--sunken-echo-first-aid-kit":[7,0,0],
+  "captain-jack-sparrow--the-enchanted-ship":[28,0,0],
+  "milo--sunken-echo-the-helmet":[9,0,0],
+  "megara--a-slippery-situation":[27,0,19],
+  "megara--a-piece-of-cake":[30,0,3],
+  "milo--sunken-echo-the-art-supplies":[6,0,0],
+  "captain-hook--donut-of-destiny":[32,0,11],
+  "milo--sunken-echo-the-fancy-hat":[6,0,0],
+  "captain-hook--i-caaaaaannn-speeeaaaaaaakkkk-wwwhhaaaaaleeee":[35,0,54],
+  "milo--sunken-echo-the-cookie-cutters":[6,0,0],
+  "captain-hook--no-pirates-allowed":[35,0,4],
+  "wendy--the-pinky-promise":[22,0,12],
+  "milo--sunken-echo-the-pool-floatie":[6,0,0],
+  "wendy--the-forgotten-throne-room":[20,0,0],
+  "milo--sunken-echo-the-seashell":[6,0,0],
+  "wendy--forging-friendships":[31,0,13],
+  "wendy--you-have-to-believe":[19,0,0],
+  "milo--sunken-echo-the-most-valuable-treasure":[8,0,0],
+  "stitch--stitching-memories":[30,0,0],
+  "milo--field-research":[28,0,0],
+  "milo--the-ungrateful-dead":[35,0,0],
+  "milo--mssng-lttrs":[17,0,8],
+  "milo--the-curious-curator":[38,0,0],
+  "captain-jack-sparrow--bring-me-that-horizon":[24,0,6],
+  "captain-jack-sparrow--shellfish-behavior":[19,0,9],
+  "captain-jack-sparrow--not-all-treasure-is-gold":[24,0,18],
+  "captain-jack-sparrow--them-crooked-pirates":[24,0,27],
+  "megara--the-statue-s-secret":[23,0,7],
+  "megara--oceans-of-truth":[21,0,5],
+  "megara--the-unbreakable-parchment":[27,0,25],
+  "megara--worst-pirates-ever":[32,0,32],
+  "captain-hook--smeecoming-smee":[20,0,5],
+  "captain-hook--the-calamitous-crew":[21,0,0],
+  "captain-hook--the-treasure-trap":[15,0,5],
+  "captain-hook--hook-s-souvenirs":[17,0,32],
+  "wendy--journal-to-adventure":[22,0,6],
+  "wendy--picture-perfect":[30,0,20],
+  "wendy--a-villainous-twist":[33,0,26],
+  "wendy--back-to-page-one":[25,0,31],
+  "lilo--operation-good-neighbor":[22,0,42],
+  "lilo--a-fishy-forecast":[17,0,21],
+  "lilo--everybody-dance":[25,0,24],
+  "lilo--ohana-means-everyone":[26,0,14],
+  "merlin--the-floating-festival":[3,0,0]
 };
 
-const DEADLINE={"oogie-boogie--let-the-games-begin":"2026-11-04"};
+const DEADLINE={"oogie-boogie--let-the-games-begin":"2026-11-04","merlin--the-floating-festival":"2026-12-31"};
 /* "Progress further with" someone: the wiki says a quest waits on more of
    their story without naming the quest. Only the Quest Flow uses these
    (pointed at their next quest not done), and only when asked to. */
@@ -1170,7 +1352,16 @@ const PROGRESS={
   "maleficent--rekindling-the-fire":["hades"],
   "aurora--dreams-and-dark-designs":["hades","maleficent"],
   "snow-white--the-copycat":["cruella-de-vil"],
-  "tigger--terribly-twitchy-tigger":["stitch","tinker-bell"]
+  "tigger--terribly-twitchy-tigger":["stitch","tinker-bell"],
+  "lilo--operation-good-neighbor":["scar","elsa"],
+  "lilo--a-fishy-forecast":["remy"],
+  "lilo--everybody-dance":["stitch"],
+  "lilo--ohana-means-everyone":["tiana"],
+  "milo--the-ungrateful-dead":["captain-jack-sparrow"],
+  "milo--mssng-lttrs":["captain-jack-sparrow","megara"],
+  "milo--the-curious-curator":["wendy"],
+  "captain-jack-sparrow--not-all-treasure-is-gold":["milo"],
+  "captain-jack-sparrow--them-crooked-pirates":["wendy"]
 };
 /* Quests that bring a villager to the Valley (the realm ones, Oswald's
    The Lesser Evil for Jafar, and the Storybook Vale and Wishblossom Ranch
@@ -1197,7 +1388,13 @@ const UNLOCKS={
   "snow-white--tales-of-a-broken-heart":["snow-white"],
   "cruella-de-vil--the-skunk-rebellion":["cruella-de-vil"],
   "tinker-bell--home-is-where-the-heart-is":["tinker-bell"],
-  "tigger--fun-fun-fun":["tigger"]
+  "tigger--fun-fun-fun":["tigger"],
+  "stitch--stitching-memories":["lilo"],
+  "milo--the-four-guardians":["milo"],
+  "captain-jack-sparrow--the-enchanted-ship":["captain-jack-sparrow"],
+  "megara--a-piece-of-cake":["megara"],
+  "captain-hook--no-pirates-allowed":["captain-hook"],
+  "wendy--forging-friendships":["wendy"]
 };
 
 /* A character's quests come one after another within a section, except
@@ -1207,12 +1404,13 @@ const UNLOCKS={
    listed in a story they don't follow on from: Cat Tree Catastrophe is how
    Cheshire Cat moves in, Drawings and The Spaghetti Incident start once
    Timon or Lady live in the Valley (NEEDS says so), and Valley Visits waits
-   on Daisy, not on Vanellope's story. Merida's The Wolf of the
+   on Daisy, not on Vanellope's story; Stitching Memories, how Lilo moves in,
+   only needs Stitch in the Valley. Merida's The Wolf of the
    Wilds and A Land of Myths and Legends each start when you unlock their
    area (AREAS), in either order, once A New Chapter is done. */
 const UNORDERED=["Secret Potatoes","Snow White","Tinker Bell"];
 const LOOSE=["Merlin|Side Story"];
-const LOOSE_QUESTS=["alice--cat-tree-catastrophe","timon--drawings","lady--the-spaghetti-incident","merida--the-wolf-of-the-wilds","merida--a-land-of-myths-and-legends","vanellope-von-schwee--valley-visits"];
+const LOOSE_QUESTS=["alice--cat-tree-catastrophe","timon--drawings","lady--the-spaghetti-incident","merida--the-wolf-of-the-wilds","merida--a-land-of-myths-and-legends","vanellope-von-schwee--valley-visits","stitch--stitching-memories"];
 const loose=r=>UNORDERED.includes(r[2])||/\(Dream Bundle\)$/.test(r[2])||LOOSE.includes(r[2]+"|"+r[3])||LOOSE_QUESTS.includes(r[0]);
 
 /* Whether a quest can be played on this save: in an expansion Danni owns
@@ -1220,7 +1418,7 @@ const loose=r=>UNORDERED.includes(r[2])||/\(Dream Bundle\)$/.test(r[2])||LOOSE.i
    Wishblossom Ranch quests), and not an event that's over. Quests that
    start during another one (their section says which) are as playable as
    that quest. note is the quest's tracker note. */
-const EXP_PACKS=["A Rift in Time","Storybook Vale","Wishblossom Ranch","Honeyglow Woods"];
+const EXP_PACKS=["A Rift in Time","Storybook Vale","Wishblossom Ranch","Honeyglow Woods","The Keepsake Sea"];
 const SECTION_EXP={"Eternity Isle":"A Rift in Time","Wishblossom Ranch":"Wishblossom Ranch"};
 const daysLeft=id=>Math.ceil((new Date(DEADLINE[id]+"T23:59:59")-Date.now())/864e5);
 function playableFor(r,note){

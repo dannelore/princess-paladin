@@ -6,7 +6,7 @@
    the crops whose seeds that biome's stall sells (how: "Grow", with the seed
    price in the note), from the Dreamlight Valley Wiki, checked Nov 11, 2026.
    Shop-only items, limited-time event items and Golden Honey (beekeeping)
-   are left out. The Keepsake Sea expansion isn't out yet.
+   are left out. The Keepsake Sea added Dec 13, 2026.
 
    { name, category, biomes: [...], how, sell (Star Coins), note?,
      max?, respawn?, grow?, water?, unsure? }
@@ -24,9 +24,9 @@
    ========================================================================== */
 "use strict";
 
-const BIOME_AREA = { "Plaza": "Dreamlight Valley", "Peaceful Meadow": "Dreamlight Valley", "Dazzle Beach": "Dreamlight Valley", "Forest of Valor": "Dreamlight Valley", "Glade of Trust": "Dreamlight Valley", "Sunlit Plateau": "Dreamlight Valley", "Frosted Heights": "Dreamlight Valley", "Forgotten Lands": "Dreamlight Valley", "Wild Tangle": "Eternity Isle", "Glittering Dunes": "Eternity Isle", "Ancient's Landing": "Eternity Isle", "The Bind": "Storybook Vale", "Mythopia": "Storybook Vale", "Everafter": "Storybook Vale", "Wishing Alps": "Wishblossom Ranch", "Glamour Gulch": "Wishblossom Ranch", "Pixie Acres": "Wishblossom Ranch", "Drowsybloom Acre": "Honeyglow Woods", "Gloommeadow": "Honeyglow Woods", "Braveheart Grove": "Honeyglow Woods", "Nectar Apiary": "Honeyglow Woods" };
+const BIOME_AREA = { "Plaza": "Dreamlight Valley", "Peaceful Meadow": "Dreamlight Valley", "Dazzle Beach": "Dreamlight Valley", "Forest of Valor": "Dreamlight Valley", "Glade of Trust": "Dreamlight Valley", "Sunlit Plateau": "Dreamlight Valley", "Frosted Heights": "Dreamlight Valley", "Forgotten Lands": "Dreamlight Valley", "Wild Tangle": "Eternity Isle", "Glittering Dunes": "Eternity Isle", "Ancient's Landing": "Eternity Isle", "The Bind": "Storybook Vale", "Mythopia": "Storybook Vale", "Everafter": "Storybook Vale", "Wishing Alps": "Wishblossom Ranch", "Glamour Gulch": "Wishblossom Ranch", "Pixie Acres": "Wishblossom Ranch", "Drowsybloom Acre": "Honeyglow Woods", "Gloommeadow": "Honeyglow Woods", "Braveheart Grove": "Honeyglow Woods", "Nectar Apiary": "Honeyglow Woods", "Shipwreck Shores": "Keepsake Sea", "Candy Cove": "Keepsake Sea", "Kingdom of Oublié": "Keepsake Sea" };
 
-const RESOURCE_SOURCE = "Resources from the Dreamlight Valley Wiki's biome pages, checked Nov 11, 2026. Sells for is the base price in Star Coins. Types follow the wiki's ingredient categories. Crops are everything you can plant from a seed, listed under the biomes where you get the seeds. Shop-only and event items aren't included. Max is how many can be out in a biome at once; respawn times are real time and approximate. Crop grow times and waterings are from the wiki's Gardening table (Nov 24, 2026). Grow times are the normal ones; a crop grows 10% faster in its native biome, usually the one whose stall sells the seed. Water counts every watering, the first one when you plant it included: a crop that needs another wilts and stops growing until you water it, about evenly through its grow time, and rain waters it for you. A ? means only one guide says so, or guides disagree.";
+const RESOURCE_SOURCE = "Resources from the Dreamlight Valley Wiki's biome pages, checked Nov 11, 2026 (The Keepsake Sea Dec 13, 2026). Sells for is the base price in Star Coins. Types follow the wiki's ingredient categories. Crops are everything you can plant from a seed, listed under the biomes where you get the seeds. Shop-only and event items aren't included. Max is how many can be out in a biome at once; respawn times are real time and approximate. Crop grow times and waterings are from the wiki's Gardening table (Nov 24, 2026). Grow times are the normal ones; a crop grows 10% faster in its native biome, usually the one whose stall sells the seed. Water counts every watering, the first one when you plant it included: a crop that needs another wilts and stops growing until you water it, about evenly through its grow time, and rain waters it for you. A ? means only one guide says so, or guides disagree.";
 const RESOURCES = [
   {"name":"Amethyst","category":"Gems","biomes":["Frosted Heights","Forgotten Lands"],"how":"Mine","sell":500,"max":"No cap (chance drop)","respawn":"5 min after mined out"},
   {"name":"Anglerfish","category":"Fish","biomes":["Forgotten Lands"],"how":"Fish","sell":1500,"note":"Ripples: Gold","max":"Unlimited","respawn":"Ripples ~5 min"},
@@ -49,7 +49,7 @@ const RESOURCES = [
   {"name":"Citrine","category":"Gems","biomes":["Glade of Trust","Sunlit Plateau"],"how":"Mine","sell":380,"max":"No cap (chance drop)","respawn":"5 min after mined out"},
   {"name":"Clam","category":"Seafood","biomes":["Dazzle Beach"],"how":"Forage","sell":50,"note":"Also dug up on Dazzle Beach"},
   {"name":"Clay","category":"Minerals","biomes":["Glade of Trust","Sunlit Plateau","Forgotten Lands","Pixie Acres"],"how":"Dig","sell":20,"max":"No cap"},
-  {"name":"Coal Ore","category":"Minerals","biomes":["Plaza","Peaceful Meadow","Dazzle Beach","Forest of Valor","Glade of Trust","Sunlit Plateau","Frosted Heights","Forgotten Lands","Wild Tangle","Glittering Dunes","Ancient's Landing","The Bind","Mythopia","Everafter","Wishing Alps","Glamour Gulch","Pixie Acres","Drowsybloom Acre","Gloommeadow","Braveheart Grove","Nectar Apiary"],"how":"Mine","sell":5,"respawn":"5 min after mined out"},
+  {"name":"Coal Ore","category":"Minerals","biomes":["Plaza","Peaceful Meadow","Dazzle Beach","Forest of Valor","Glade of Trust","Sunlit Plateau","Frosted Heights","Forgotten Lands","Wild Tangle","Glittering Dunes","Ancient's Landing","The Bind","Mythopia","Everafter","Wishing Alps","Glamour Gulch","Pixie Acres","Drowsybloom Acre","Gloommeadow","Braveheart Grove","Nectar Apiary","Shipwreck Shores","Candy Cove","Kingdom of Oublié"],"how":"Mine","sell":5,"respawn":"5 min after mined out"},
   {"name":"Cocoa Bean","category":"Sweets","biomes":["Glade of Trust","Sunlit Plateau"],"how":"Forage","sell":38,"respawn":"30 min"},
   {"name":"Coconut","category":"Fruit","biomes":["Dazzle Beach"],"how":"Forage","sell":42,"note":"After the quest \"Burying the Eel\"","max":"3 per tree","respawn":"23 min","unsure":["max"]},
   {"name":"Cod","category":"Fish","biomes":["Dazzle Beach","Glade of Trust","Forgotten Lands","Ancient's Landing","Everafter","Glamour Gulch"],"how":"Fish","sell":35,"note":"Ripples: None or White","max":"Unlimited","respawn":"Ripples ~5 min"},
@@ -80,7 +80,7 @@ const RESOURCES = [
   {"name":"Lobster","category":"Seafood","biomes":["Glade of Trust"],"how":"Fish","sell":950,"note":"Ripples: Gold","max":"Unlimited","respawn":"Ripples ~5 min"},
   {"name":"Mint","category":"Spices","biomes":["Frosted Heights"],"how":"Forage","sell":50,"max":"10"},
   {"name":"Mushroom","category":"Vegetables","biomes":["Glade of Trust","Drowsybloom Acre","Gloommeadow","Braveheart Grove"],"how":"Forage","sell":30,"max":"10","respawn":"~45–60 min"},
-  {"name":"Onyx","category":"Gems","biomes":["Plaza","Peaceful Meadow","Dazzle Beach","Forest of Valor","Glade of Trust","Sunlit Plateau","Frosted Heights","Forgotten Lands","Wild Tangle","Glittering Dunes","Ancient's Landing","The Bind","Mythopia","Everafter","Wishing Alps","Glamour Gulch","Pixie Acres"],"how":"Mine","sell":300,"max":"No cap (chance drop)","respawn":"5 min after mined out"},
+  {"name":"Onyx","category":"Gems","biomes":["Plaza","Peaceful Meadow","Dazzle Beach","Forest of Valor","Glade of Trust","Sunlit Plateau","Frosted Heights","Forgotten Lands","Wild Tangle","Glittering Dunes","Ancient's Landing","The Bind","Mythopia","Everafter","Wishing Alps","Glamour Gulch","Pixie Acres","Shipwreck Shores","Candy Cove","Kingdom of Oublié"],"how":"Mine","sell":300,"max":"No cap (chance drop)","respawn":"5 min after mined out"},
   {"name":"Orange & Red Marsh Milkweed","category":"Flowers","biomes":["Glade of Trust"],"how":"Forage","sell":66,"max":"2","respawn":"60 min each"},
   {"name":"Orange Houseleek","category":"Flowers","biomes":["Sunlit Plateau"],"how":"Forage","sell":52,"max":"3","respawn":"40 min each"},
   {"name":"Orange Marsh Milkweed","category":"Flowers","biomes":["Glade of Trust"],"how":"Forage","sell":33,"max":"4","respawn":"30 min each"},
@@ -341,6 +341,54 @@ const RESOURCES = [
   {"name":"White Thistle","category":"Flowers","biomes":["Drowsybloom Acre","Gloommeadow","Braveheart Grove","Nectar Apiary"],"how":"Forage","sell":20,"respawn":"20–60 min by rarity"},
   {"name":"Yellow & Orange Foxglove","category":"Flowers","biomes":["Drowsybloom Acre","Gloommeadow","Braveheart Grove","Nectar Apiary"],"how":"Forage","sell":35,"respawn":"20–60 min by rarity"},
   {"name":"Yellow Thistle","category":"Flowers","biomes":["Drowsybloom Acre","Gloommeadow","Braveheart Grove","Nectar Apiary"],"how":"Forage","sell":26,"respawn":"20–60 min by rarity"},
+  {"name":"Anchovy","category":"Fish","biomes":["Shipwreck Shores"],"how":"Fish","sell":25,"note":"Ripples: White, can be None","max":"Unlimited","respawn":"Ripples ~5 min"},
+  {"name":"Mini-Kraken","category":"Fish","biomes":["Shipwreck Shores"],"how":"Fish","sell":800,"note":"Ripples: Gold","max":"Unlimited","respawn":"Ripples ~5 min"},
+  {"name":"Sand Dollars","category":"Crafting Materials","biomes":["Shipwreck Shores"],"how":"Fish","sell":300,"note":"Ripples: Blue, can be White","max":"Unlimited","respawn":"Ripples ~5 min"},
+  {"name":"Torn Net","category":"Crafting Materials","biomes":["Shipwreck Shores"],"how":"Fish","sell":20,"note":"Ripples: None","max":"Unlimited","respawn":"Ripples ~5 min"},
+  {"name":"Bucket of Sweets","category":"Crafting Materials","biomes":["Candy Cove"],"how":"Fish","sell":20,"note":"Ripples: None","max":"Unlimited","respawn":"Ripples ~5 min"},
+  {"name":"Gummiberry Juice","category":"Crafting Materials","biomes":["Candy Cove"],"how":"Fish","sell":400,"note":"Ripples: Blue, can be White","max":"Unlimited","respawn":"Ripples ~5 min"},
+  {"name":"Igloo Crab","category":"Fish","biomes":["Candy Cove"],"how":"Fish","sell":40,"note":"Ripples: White, can be None","max":"Unlimited","respawn":"Ripples ~5 min"},
+  {"name":"Jellyfish","category":"Fish","biomes":["Candy Cove"],"how":"Fish","sell":1000,"note":"Ripples: Gold","max":"Unlimited","respawn":"Ripples ~5 min"},
+  {"name":"Mango Wrasse","category":"Fish","biomes":["Kingdom of Oublié"],"how":"Fish","sell":1200,"note":"Ripples: Gold","max":"Unlimited","respawn":"Ripples ~5 min"},
+  {"name":"Mother of Pearl","category":"Crafting Materials","biomes":["Kingdom of Oublié"],"how":"Fish","sell":500,"note":"Ripples: Blue, can be White","max":"Unlimited","respawn":"Ripples ~5 min"},
+  {"name":"Pink Coral","category":"Crafting Materials","biomes":["Kingdom of Oublié"],"how":"Fish","sell":20,"note":"Ripples: None","max":"Unlimited","respawn":"Ripples ~5 min"},
+  {"name":"Unicorn Fish","category":"Fish","biomes":["Kingdom of Oublié"],"how":"Fish","sell":60,"note":"Ripples: White, can be None","max":"Unlimited","respawn":"Ripples ~5 min"},
+  {"name":"Luminous Hibiscus","category":"Spices","biomes":["Shipwreck Shores"],"how":"Forage","sell":100},
+  {"name":"Gummy Bean","category":"Vegetables","biomes":["Candy Cove"],"how":"Forage","sell":120},
+  {"name":"Magical Ivy","category":"Vegetables","biomes":["Kingdom of Oublié"],"how":"Forage","sell":140},
+  {"name":"Lychee","category":"Fruit","biomes":["Shipwreck Shores"],"how":"Forage","sell":33,"max":"2 per tree (5 trees)","respawn":"20 min"},
+  {"name":"Mapleberry","category":"Fruit","biomes":["Candy Cove"],"how":"Forage","sell":38,"max":"2 per bush (8 bushes)","respawn":"25 min"},
+  {"name":"Pomegranate","category":"Fruit","biomes":["Kingdom of Oublié"],"how":"Forage","sell":40,"max":"2 per tree (6 trees)","respawn":"30 min"},
+  {"name":"Dark Pearl","category":"Crafting Materials","biomes":["Shipwreck Shores","Candy Cove","Kingdom of Oublié"],"how":"Forage","sell":55,"note":"Underwater, swimming as a merfolk (The Doubloon, Dessert and Coral Depths)"},
+  {"name":"Electric Eel Kelp","category":"Vegetables","biomes":["Shipwreck Shores","Candy Cove","Kingdom of Oublié"],"how":"Forage","sell":25,"note":"Underwater, swimming as a merfolk (The Doubloon, Dessert and Coral Depths)"},
+  {"name":"Mermaid's Purse","category":"Crafting Materials","biomes":["Shipwreck Shores","Candy Cove","Kingdom of Oublié"],"how":"Forage","sell":40,"note":"Underwater, swimming as a merfolk (The Doubloon, Dessert and Coral Depths)"},
+  {"name":"Ancient Artifact","category":"Crafting Materials","biomes":["Shipwreck Shores","Candy Cove","Kingdom of Oublié"],"how":"Forage","sell":40,"note":"Salvaged from the water with the pirate ship"},
+  {"name":"Tarnished Doubloons","category":"Crafting Materials","biomes":["Shipwreck Shores","Candy Cove","Kingdom of Oublié"],"how":"Forage","sell":25,"note":"Salvaged from the water with the pirate ship"},
+  {"name":"Treasure Map","category":"Crafting Materials","biomes":["Shipwreck Shores","Candy Cove","Kingdom of Oublié"],"how":"Forage","sell":55,"note":"Salvaged from the water with the pirate ship"},
+  {"name":"Blue Skull Snapdragon","category":"Flowers","biomes":["Shipwreck Shores"],"how":"Forage","sell":29},
+  {"name":"Green Skull Snapdragon","category":"Flowers","biomes":["Shipwreck Shores"],"how":"Forage","sell":41},
+  {"name":"Red Skull Snapdragon","category":"Flowers","biomes":["Shipwreck Shores"],"how":"Forage","sell":57},
+  {"name":"Yellow Skull Snapdragon","category":"Flowers","biomes":["Shipwreck Shores"],"how":"Forage","sell":23},
+  {"name":"Chocolate Neapolitan Oxalis","category":"Flowers","biomes":["Candy Cove"],"how":"Forage","sell":27},
+  {"name":"Mint Neapolitan Oxalis","category":"Flowers","biomes":["Candy Cove"],"how":"Forage","sell":35},
+  {"name":"Strawberry Neapolitan Oxalis","category":"Flowers","biomes":["Candy Cove"],"how":"Forage","sell":52},
+  {"name":"Vanilla Neapolitan Oxalis","category":"Flowers","biomes":["Candy Cove"],"how":"Forage","sell":73},
+  {"name":"Blue Bubble Blooms","category":"Flowers","biomes":["Kingdom of Oublié"],"how":"Forage","sell":88},
+  {"name":"Green Bubble Blooms","category":"Flowers","biomes":["Kingdom of Oublié"],"how":"Forage","sell":31},
+  {"name":"Red Bubble Blooms","category":"Flowers","biomes":["Kingdom of Oublié"],"how":"Forage","sell":62},
+  {"name":"Yellow Bubble Blooms","category":"Flowers","biomes":["Kingdom of Oublié"],"how":"Forage","sell":41},
+  {"name":"Shipwreck Parts","category":"Minerals","biomes":["Shipwreck Shores"],"how":"Dig","sell":10,"max":"No cap"},
+  {"name":"Candy Pebbles","category":"Minerals","biomes":["Candy Cove"],"how":"Dig","sell":15,"max":"No cap"},
+  {"name":"Iridescent Seashells","category":"Minerals","biomes":["Kingdom of Oublié"],"how":"Dig","sell":20,"max":"No cap"},
+  {"name":"Pumice Stone","category":"Minerals","biomes":["Shipwreck Shores"],"how":"Mine","sell":20,"respawn":"5 min after mined out"},
+  {"name":"Nougat Nugget","category":"Minerals","biomes":["Candy Cove"],"how":"Mine","sell":25,"respawn":"5 min after mined out"},
+  {"name":"Gold Sand","category":"Minerals","biomes":["Kingdom of Oublié"],"how":"Mine","sell":30,"respawn":"5 min after mined out"},
+  {"name":"Crystalline Barnacle","category":"Gems","biomes":["Shipwreck Shores"],"how":"Mine","sell":250,"max":"No cap (chance drop)","respawn":"5 min after mined out"},
+  {"name":"Shiny Crystalline Barnacle","category":"Gems","biomes":["Shipwreck Shores"],"how":"Mine","sell":1000,"max":"No cap (chance drop)","respawn":"5 min after mined out"},
+  {"name":"Rock Candy","category":"Gems","biomes":["Candy Cove"],"how":"Mine","sell":400,"max":"No cap (chance drop)","respawn":"5 min after mined out"},
+  {"name":"Shiny Rock Candy","category":"Gems","biomes":["Candy Cove"],"how":"Mine","sell":1600,"max":"No cap (chance drop)","respawn":"5 min after mined out"},
+  {"name":"Geode","category":"Gems","biomes":["Kingdom of Oublié"],"how":"Mine","sell":550,"max":"No cap (chance drop)","respawn":"5 min after mined out"},
+  {"name":"Shiny Geode","category":"Gems","biomes":["Kingdom of Oublié"],"how":"Mine","sell":2200,"max":"No cap (chance drop)","respawn":"5 min after mined out"},
   {"name":"Asparagus","category":"Vegetables","biomes":["Frosted Heights"],"how":"Grow","sell":133,"note":"Seeds 150 coins","grow":135,"water":2},
   {"name":"Barley","category":"Grains","biomes":["The Bind"],"how":"Grow","sell":15,"note":"Seeds 15 coins","grow":15,"water":[1,2],"unsure":["water"]},
   {"name":"Beans","category":"Vegetables","biomes":["Glittering Dunes"],"how":"Grow","sell":49,"note":"Seeds 50 coins","grow":60,"water":1},
@@ -384,18 +432,24 @@ const RESOURCES = [
   {"name":"Radicchio","category":"Vegetables","biomes":["Mythopia"],"how":"Grow","sell":127,"note":"Seeds 50 coins","grow":60,"water":2},
   {"name":"Radish","category":"Vegetables","biomes":["Everafter"],"how":"Grow","sell":133,"note":"Seeds 100 coins","grow":105,"water":2},
   {"name":"Rhubarb","category":"Fruit","biomes":["Everafter"],"how":"Grow","sell":229,"note":"Seeds 200 coins","grow":180,"water":[1,2],"unsure":["water"]},
-  {"name":"Rice","category":"Grains","biomes":["Glade of Trust"],"how":"Grow","sell":61,"note":"Seeds 35 coins","grow":50,"water":2},
+  {"name":"Rice","category":"Grains","biomes":["Glade of Trust","Shipwreck Shores"],"how":"Grow","sell":61,"note":"Seeds 35 coins","grow":50,"water":2},
   {"name":"Ring Squash","category":"Vegetables","biomes":["The Bind"],"how":"Grow","sell":41,"note":"Seeds 20 coins","grow":30,"water":2},
   {"name":"Ruby Lentils","category":"Vegetables","biomes":["Wild Tangle"],"how":"Grow","sell":156,"note":"Seeds 250 coins","grow":120,"water":1},
   {"name":"Scarlet Kale","category":"Vegetables","biomes":["Wishing Alps"],"how":"Grow","sell":29,"note":"Seeds 15 coins · Seeds from Goofy's Caravan, which travels through Wishing Alps, Glamour Gulch and Pixie Acres","grow":10,"water":1},
-  {"name":"Soya","category":"Dairy and Oil","biomes":["Sunlit Plateau"],"how":"Grow","sell":69,"note":"Seeds 60 coins","grow":90,"water":2},
+  {"name":"Soya","category":"Dairy and Oil","biomes":["Sunlit Plateau","Candy Cove"],"how":"Grow","sell":69,"note":"Seeds 60 coins","grow":90,"water":2},
   {"name":"Spinach","category":"Vegetables","biomes":["Glade of Trust"],"how":"Grow","sell":41,"note":"Seeds 45 coins","grow":60,"water":2},
   {"name":"Sugarcane","category":"Sweets","biomes":["Dazzle Beach"],"how":"Grow","sell":19,"note":"Seeds 5 coins","grow":7,"water":1},
-  {"name":"Tomato","category":"Vegetables","biomes":["Dazzle Beach","Wild Tangle"],"how":"Grow","sell":22,"note":"Seeds 8 coins","grow":25,"water":2},
+  {"name":"Tomato","category":"Vegetables","biomes":["Dazzle Beach","Wild Tangle","Shipwreck Shores"],"how":"Grow","sell":22,"note":"Seeds 8 coins","grow":25,"water":2},
   {"name":"Turnip","category":"Vegetables","biomes":["Wild Tangle"],"how":"Grow","sell":187,"note":"Seeds 100 coins","grow":240,"water":1},
-  {"name":"Wheat","category":"Grains","biomes":["Peaceful Meadow","Ancient's Landing","Drowsybloom Acre"],"how":"Grow","sell":2,"note":"Seeds 1 coin · in Honeyglow Woods, seeds from the Honeyglow Goods stall","grow":1,"water":1},
+  {"name":"Wheat","category":"Grains","biomes":["Peaceful Meadow","Ancient's Landing","Drowsybloom Acre","Shipwreck Shores"],"how":"Grow","sell":2,"note":"Seeds 1 coin · in Honeyglow Woods, seeds from the Honeyglow Goods stall","grow":1,"water":1},
   {"name":"Yam","category":"Vegetables","biomes":["Ancient's Landing"],"how":"Grow","sell":36,"note":"Seeds 15 coins","grow":15,"water":2},
   {"name":"Zucchini","category":"Vegetables","biomes":["Sunlit Plateau"],"how":"Grow","sell":52,"note":"Seeds 30 coins","grow":40,"water":2},
+  {"name":"Candy Corn","category":"Vegetables","biomes":["Candy Cove"],"how":"Grow","sell":145,"note":"Seeds 100 coins","grow":20,"water":1},
+  {"name":"Dreamlight Avocado","category":"Vegetables","biomes":["Shipwreck Shores"],"how":"Grow","sell":32,"note":"Seeds 25 coins","grow":5,"water":1},
+  {"name":"Mermaid Gourd","category":"Vegetables","biomes":["Kingdom of Oublié"],"how":"Grow","sell":285,"note":"Seeds 200 coins","grow":40,"water":1},
+  {"name":"Sherbet Cane Straw","category":"Grains","biomes":["Candy Cove"],"how":"Grow","sell":103,"note":"Seeds 150 coins","grow":30,"water":2},
+  {"name":"Sweet Heart of Palm","category":"Vegetables","biomes":["Shipwreck Shores"],"how":"Grow","sell":35,"note":"Seeds 50 coins","grow":10,"water":2},
+  {"name":"Twilight Taro","category":"Vegetables","biomes":["Kingdom of Oublié"],"how":"Grow","sell":158,"note":"Seeds 250 coins","grow":50,"water":2},
   {"name":"Dill","category":"Spices","biomes":["Wishing Alps"],"how":"Grow","sell":40,"note":"Seeds are found by foraging in Wishing Alps, not sold","grow":2,"water":1},
   {"name":"Fairy Sprinkles","category":"Spices","biomes":["Pixie Acres"],"how":"Grow","sell":80,"note":"Seeds are found by foraging in Pixie Acres, not sold","grow":2,"water":1}
 ];
@@ -412,13 +466,14 @@ const DAILY_SOURCE = "Daily spawns from the Dreamlight Valley Wiki's Obstacles a
 const DAILY = [
   {group:"Chests",name:"Moonstone chest (blue)",area:"Dreamlight Valley",where:"Anywhere outdoors",count:"1 a day, up to 3 waiting",gives:"50 Moonstones",tool:"Your hands"},
   {group:"Chests",name:"Green reward chest",area:"Dreamlight Valley",where:"Anywhere outdoors; digging Sparkling Mounds can turn one up too",count:"1 a day, up to 3 waiting",gives:"100–300 Star Coins (70%), or a clothing or furniture pouch",tool:"Your hands"},
-  {group:"Chests",name:"Yellow reward chest",area:null,where:"Catch all 8 red coins that fly out of a Night Thorn, Splinter of Fate, Inkie, Dead Wishblossom or Honey Swirl. Large obstacles \"with Treasure\" hold one too.",count:"Up to 1 every 12 hours in each area",gives:"100–300 Star Coins (70%), or a clothing or furniture pouch",tool:"Your hands"},
+  {group:"Chests",name:"Yellow reward chest",area:null,where:"Catch all 8 red coins that fly out of a Night Thorn, Splinter of Fate, Inkie, Dead Wishblossom, Honey Swirl or Cursed Anemone. Large obstacles \"with Treasure\" hold one too.",count:"Up to 1 every 12 hours in each area",gives:"100–300 Star Coins (70%), or a clothing or furniture pouch",tool:"Your hands"},
 
   {group:"Night Thorns and the like",name:"Night Thorns",area:"Dreamlight Valley",where:"One random biome you've unlocked",count:"10 a day",gives:"Dream Shards (1–2), a Memory Shard, Coal Ore, 5–10 Star Coins, a seed for that biome",tool:"Your hands"},
   {group:"Night Thorns and the like",name:"Splinters of Fate",area:"Eternity Isle",where:"Any biome",count:"Daily; the wiki doesn't say how many",gives:"Mist (about 200–250), Dream Shards, a Memory Shard, Coal Ore",tool:"Your hands"},
   {group:"Night Thorns and the like",name:"Inkies",area:"Storybook Vale",where:"One unlocked biome",count:"A few a day",gives:"Dream Shards (1–2), a Memory Shard, 20–30 Star Coins",tool:"Your hands"},
   {group:"Night Thorns and the like",name:"Dead Wishblossoms",area:"Wishblossom Ranch",where:"Every unlocked biome",count:"A few every hour",gives:"Pixie Dust, a Memory Shard, 20–30 Star Coins",tool:"Gallop through on your mount"},
   {group:"Night Thorns and the like",name:"Honey Swirls",area:"Honeyglow Woods",where:"Anywhere in Honeyglow Woods",count:"Every hour",gives:"Golden Honey, a Memory Shard, 20–30 Star Coins",tool:"Your hands"},
+  {group:"Night Thorns and the like",name:"Cursed Anemones",area:"Keepsake Sea",where:"Anywhere in the Keepsake Sea",count:"The wiki doesn't say yet",gives:"20–30 Star Coins, sometimes a yellow reward chest",tool:"Your hands"},
 
   {group:"Biome obstacles",name:"Rocks",area:"Dreamlight Valley",where:"Every biome",count:"A few a day",gives:"Stone: 2 small, 4 large",tool:"Pickaxe"},
   {group:"Biome obstacles",name:"Mushroom patches",area:"Dreamlight Valley",where:"Peaceful Meadow, Glade of Trust, Sunlit Plateau",count:"A few a day",gives:"Mushroom: 1 small, 2 large",tool:"Royal Watering Can (upgrade 1)"},

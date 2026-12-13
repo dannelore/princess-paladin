@@ -461,7 +461,7 @@
 
     <main id="list"></main>
     <p class="dv-undo dv-toast" id="l-undo" aria-live="polite" hidden></p>
-    <p class="dv-foot">Quest list from IGN's Disney Dreamlight Valley quests page, checked against the Dreamlight Valley Wiki on Oct 19, 2026. Tap a status to change it: blank, In progress, Done, Not unlocked. Marking a quest In progress or Done also marks the character's earlier quests Done. Or tap a quest under "On your plate" to pick its status directly. Not connected to the game save, so everything here is ticked off by hand. Guide links open that quest on the Dreamlight Valley Wiki.</p>
+    <p class="dv-foot">Quest list from IGN's Disney Dreamlight Valley quests page, checked against the Dreamlight Valley Wiki on Dec 13, 2026. Tap a status to change it: blank, In progress, Done, Not unlocked. Marking a quest In progress or Done also marks the character's earlier quests Done. Or tap a quest under "On your plate" to pick its status directly. Not connected to the game save, so everything here is ticked off by hand. Guide links open that quest on the Dreamlight Valley Wiki.</p>
     </div>
   </div>
 
@@ -479,8 +479,8 @@
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
 <script src="/assets/pp-firebase.js"></script>
-<script src="ddv-data.js?v=2026-11-20c"></script>
-<script src="ddv-resources.js?v=2026-11-24"></script>
+<script src="ddv-data.js?v=2026-12-13"></script>
+<script src="ddv-resources.js?v=2026-12-13"></script>
 <script>
 "use strict";
 
@@ -492,7 +492,7 @@ const MAX_LEVEL = 10;
    `when` is only on limited colours; renderNow() explains its fields.
    Variant ids are the slug of the name ("Black Squirrel" -> "black-squirrel"),
    which are the field names in ddv-critters, so never rename one. */
-const CRITTER_SOURCE = "Critter list from the Dreamlight Valley Wiki, checked Oct 16, 2026. Feedings are the usual minimum. Event and Premium Shop companions aren't included.";
+const CRITTER_SOURCE = "Critter list from the Dreamlight Valley Wiki, checked Dec 13, 2026. Feedings are the usual minimum. Event and Premium Shop companions aren't included.";
 const CRITTERS = [
   {"type":"Squirrel","area":"Base Game","biome":"Plaza","food":"Peanut (any foraged fruit also counts)","feeds":2,"variants":[{"name":"Black Squirrel","rare":""},{"name":"Classic Squirrel","rare":""},{"name":"Gray Squirrel","rare":""},{"name":"Red Squirrel","rare":""},{"name":"White Squirrel","rare":"Rare: Sundays only","when":{"d":[0]}}]},
   {"type":"Rabbit","area":"Base Game","biome":"Peaceful Meadow","food":"Carrot (vegetables/grains also count)","feeds":2,"variants":[{"name":"Black Rabbit","rare":""},{"name":"Brown Rabbit","rare":""},{"name":"Calico Rabbit","rare":"Rare: Thursdays only","when":{"d":[4]}},{"name":"Classic Rabbit","rare":""},{"name":"White Rabbit","rare":""}]},
@@ -511,7 +511,10 @@ const CRITTERS = [
   {"type":"Goose","area":"Wishblossom Ranch","biome":"Wishing Alps","food":"Red Currants (other berries also count)","feeds":1,"variants":[{"name":"Black Goose","rare":""},{"name":"Blue Goose","rare":"Limited: daily 6-8 PM only","when":{"h":[[18,20]]}},{"name":"Golden Goose","rare":"Limited: daily 7-8 AM and 7-8 PM only","when":{"h":[[7,8],[19,20]]}},{"name":"Goose","rare":""},{"name":"True North Goose","rare":""}]},
   {"type":"Skunk","area":"Wishblossom Ranch","biome":"Glamour Gulch","food":"Button Mushroom or Pincushion Peach","feeds":2,"variants":[{"name":"Brown Skunk","rare":""},{"name":"Patterned Skunk","rare":"Limited: only in heavy clouds or rain","when":{"w":"heavy clouds or rain"}},{"name":"Skunk","rare":""},{"name":"White Skunk","rare":""}]},
   {"type":"Sweet Bee","area":"Wishblossom Ranch","biome":"Pixie Acres","food":"Honey Coral (any flower also counts)","feeds":3,"variants":[{"name":"Blue Sweet Bee","rare":"Limited: only in clear or lightly cloudy weather","when":{"w":"clear or lightly cloudy skies"}},{"name":"Pink Sweet Bee","rare":""},{"name":"Sweet Bee","rare":""},{"name":"White Sweet Bee","rare":"Limited: nights only, from 8 PM","when":{"h":[[20,24],[0,7]]}}]},
-  {"type":"Hedgehog","area":"Honeyglow Woods","biome":"Honeyglow Woods","food":"Pufflebud Pods or Golden Honey (any fruit also counts)","feeds":3,"variants":[{"name":"Classic Hedgehog","rare":""},{"name":"Green Hedgehog","rare":""},{"name":"Orange Hedgehog","rare":"Limited: Sun/Wed/Sat, 12 PM-12 AM only","when":{"d":[0,3,6],"h":[[12,24]]}},{"name":"Yellow Hedgehog","rare":""}]}
+  {"type":"Hedgehog","area":"Honeyglow Woods","biome":"Honeyglow Woods","food":"Pufflebud Pods or Golden Honey (any fruit also counts)","feeds":3,"variants":[{"name":"Classic Hedgehog","rare":""},{"name":"Green Hedgehog","rare":""},{"name":"Orange Hedgehog","rare":"Limited: Sun/Wed/Sat, 12 PM-12 AM only","when":{"d":[0,3,6],"h":[[12,24]]}},{"name":"Yellow Hedgehog","rare":""}]},
+  {"type":"Toucan","area":"The Keepsake Sea","biome":"Shipwreck Shores","food":"Lychee (any fruit also counts)","feeds":1,"variants":[{"name":"Cloud Toucan","rare":"Limited: daily 12 PM-12 AM only","when":{"h":[[12,24]]}},{"name":"Jungle Toucan","rare":"Limited: Sun/Wed/Sat, 12 PM-12 AM only","when":{"d":[0,3,6],"h":[[12,24]]}},{"name":"Sea Toucan","rare":"Limited: Sun/Wed/Sat, 12 AM-12 PM only","when":{"d":[0,3,6],"h":[[0,12]]}},{"name":"Shade Toucan","rare":""},{"name":"Sun Toucan","rare":"Limited: daily 12 AM-12 PM only","when":{"h":[[0,12]]}}]},
+  {"type":"Meringuin","area":"The Keepsake Sea","biome":"Candy Cove","food":"Candy Pebbles (any fish also counts)","feeds":2,"variants":[{"name":"Cherry Soda Meringuin","rare":"Limited: daily 12 AM-12 PM only","when":{"h":[[0,12]]}},{"name":"Frosted Blueberry Meringuin","rare":"Limited: Sun/Wed/Sat, 12 PM-12 AM only","when":{"d":[0,3,6],"h":[[12,24]]}},{"name":"Orange Cream Meringuin","rare":"Limited: Sun/Wed/Sat, 12 AM-12 PM only","when":{"d":[0,3,6],"h":[[0,12]]}},{"name":"Raspberry Sherbet Meringuin","rare":"Limited: daily 12 PM-12 AM only","when":{"h":[[12,24]]}},{"name":"Salted Licorice Meringuin","rare":""}]},
+  {"type":"Axolotl","area":"The Keepsake Sea","biome":"Kingdom of Oublié","food":"Pink Coral (any seafood also counts)","feeds":3,"variants":[{"name":"Amethyst Axolotl","rare":"Limited: daily 12 AM-12 PM only","when":{"h":[[0,12]]}},{"name":"Aquamarine Axolotl","rare":"Limited: Sun/Wed/Sat, 12 PM-12 AM only","when":{"d":[0,3,6],"h":[[12,24]]}},{"name":"Onyx Axolotl","rare":"Limited: Sun/Wed/Sat, 12 AM-12 PM only","when":{"d":[0,3,6],"h":[[0,12]]}},{"name":"Rose Quartz Axolotl","rare":""},{"name":"Tourmaline Axolotl","rare":"Limited: daily 12 PM-12 AM only","when":{"h":[[12,24]]}}]}
 ];
 const FOLD_KEY  = "pp_ddv_folds";
 
@@ -581,6 +584,7 @@ const SUB_QUESTS={
   "oswald--a-cockamamie-contest":["eve--eve-s-challenge","gaston--gaston-s-challenge","rapunzel--rapunzel-s-challenge"],
   "daisy-duck--ask-daisy":["kristoff--a-romantic-in-the-making"],
   "snow-white--the-wishblossom-fair":["daisy-duck--wishblossom-fair-horse-beauty-contest","mulan--wishblossom-fair-riding-demonstration","tiana--wishblossom-fair-cooking-competition"],
+  "milo--a-kingdom-across-the-sea":["milo--sunken-echo-the-binoculars"],
   "goofy--wheel-big-trouble":["snow-white--equine-delicacies","scrooge-mcduck--water-tower-of-terror"],
   "lorekeeper--the-ink-stained-world":["lorekeeper--the-trial-of-virtue","lorekeeper--the-trial-of-truth","lorekeeper--the-trial-of-song"],
   "tigger--fun-fun-fun":["tigger--test-your-strength","tigger--catch-the-lucky-lily-pad","tigger--solve-the-puzzle"]
@@ -1320,7 +1324,7 @@ setInterval(()=>{if(!$("pane-critters").hidden)renderNow()},60000);
    ddv-resources.js. */
 const R_KEY="pp_ddv_resources";
 const esc=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-const AREA_EXP={"Dreamlight Valley":"Base Game","Eternity Isle":"A Rift in Time","Storybook Vale":"Storybook Vale","Wishblossom Ranch":"Wishblossom Ranch","Honeyglow Woods":"Honeyglow Woods"};
+const AREA_EXP={"Dreamlight Valley":"Base Game","Eternity Isle":"A Rift in Time","Storybook Vale":"Storybook Vale","Wishblossom Ranch":"Wishblossom Ranch","Honeyglow Woods":"Honeyglow Woods","Keepsake Sea":"The Keepsake Sea"};
 const R_COLS=[["name","Resource"],["category","Type"],["biome","Biome"],["how","How"],["max","Max"],["respawn","Respawn"],["grow","Grows in"],["water","Water"],["sell","Sells for"]];
 // Grows in and Water are only for crops, Max and Respawn only for the rest:
 // each shows when a row in view has something for it
