@@ -569,7 +569,10 @@ function write(id){
   });
 }
 // Returns the sub-quests it moved along with the quest (see SUB_QUESTS), so callers can undo them too
-function change(id,patch){S={...S,[id]:{...(S[id]||{}),...patch}};if(!S[id].s)delete S[id].s;if(!S[id].n)delete S[id].n;write(id);
+function change(id,patch){
+  // a "Locked: …" note is stale once the quest leaves Locked, however it's changed
+  if(patch.s!==undefined&&patch.s!=="l"&&patch.n===undefined&&/^locked/i.test(nt(id)))patch={...patch,n:""};
+  S={...S,[id]:{...(S[id]||{}),...patch}};if(!S[id].s)delete S[id].s;if(!S[id].n)delete S[id].n;write(id);
   const subs=patch.s!==undefined?moveSubQuests(id,patch.s):[];render();return subs}
 
 /* Quests that start partway through another one, keyed by the quest they start
@@ -621,8 +624,16 @@ function doneBefore(r,s="d"){
     write(id)}
   return prev;
 }
-// Saved progress from before this rule: catch the earlier quests up
-function catchUp(){let n=0;for(const r of Q){const s=st(r[0]);if(s==="p"||s==="d")n+=doneBefore(r,s).length}return n}
+// Saved progress from before these rules: catch the earlier quests up, start or finish
+// sub-quests still Locked under a quest that's started (marked Done as an earlier quest,
+// or started before they were listed), and drop "Locked: …" notes left on quests that aren't
+function catchUp(){let n=0;for(const r of Q){const s=st(r[0]);if(s==="p"||s==="d")n+=doneBefore(r,s).length}
+  for(const[p,subs]of Object.entries(SUB_QUESTS)){const s=st(p);if(s!=="p"&&s!=="d")continue;
+    for(const sid of subs){if(st(sid)!=="l"||!Q.some(r=>r[0]===sid))continue;
+      S={...S,[sid]:{...S[sid],s}};if(/^locked/i.test(nt(sid)))delete S[sid].n;write(sid);n++}}
+  for(const r of Q){const id=r[0];if(st(id)==="l"||!/^locked/i.test(nt(id)))continue;
+    S={...S,[id]:{...S[id]}};delete S[id].n;write(id);n++}
+  return n}
 function restore(prev){for(const[id,p]of prev){const v={};if(p.s)v.s=p.s;if(p.n)v.n=p.n;S={...S,[id]:v};write(id)}render()}
 // Mark In progress or Done, with the earlier quests Done, and offer to undo the lot
 function markDone(r,patch,undoEl){const id=r[0],was={s:st(id),n:nt(id)},prev=doneBefore(r,patch.s);
@@ -695,8 +706,6 @@ function plateCard(r,sub){const id=r[0],open=plateOpen===id;
 function plateSet(r,patch){const id=r[0],prev={s:st(id),n:nt(id)};
   plateOpen=null;
   if(patch.s===prev.s){if(patch.n!==undefined)change(id,{n:patch.n});else render();return}
-  // a "Locked: …" note is stale once the quest leaves Locked
-  if(prev.s==="l"&&patch.s!=="l"&&patch.n===undefined&&/^locked/i.test(prev.n))patch={...patch,n:""};
   if(patch.s==="d"||patch.s==="p")return markDone(r,patch,"undo");
   const subs=change(id,patch);
   const also=subs.length?` ${plural(subs.length,"quest")} that start${subs.length===1?"s":""} during it too.`:"";
