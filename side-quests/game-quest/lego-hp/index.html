@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>LEGO Harry Potter &middot; Years 1&ndash;4</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/pp.css">
+<link rel="stylesheet" href="/assets/themes/side-quests.css">
+
+<style>
+  /* ======================================================================
+     LEGO HARRY POTTER: YEARS 1–4
+
+     Our 100% tracker: every story level and what's in it, every castle
+     collectible by area, the shop and Gringotts, and the trophies, each
+     showing how close it is.
+
+     Everything to tick is in lego-hp-data.js, built from IGN's guide. This
+     page draws it and keeps the ticks.
+
+     Firestore: sidequest/lego-hp  { done:{tickId:true}, counts:{counterId:n} }
+     ====================================================================== */
+
+  .lh [hidden]{ display: none !important; }
+  .lh{
+    --gry: #8E2424; --huf: #C99A1E; --rav: #2C4A84; --sly: #2D6A45;
+    --k-student: var(--sea-deep);
+    --k-gold:    var(--quest-gold);
+    --k-red:     var(--blade);
+    display: flex; flex-direction: column; gap: 20px;
+  }
+  .lh-intro{
+    font-family: var(--font-serif); font-style: italic; font-size: 1.05rem; color: var(--ink-soft);
+    text-align: center; max-width: 660px; margin: -18px auto 0; line-height: 1.5;
+  }
+  .lh a{ color: var(--accent-deep); }
+  .lh button:focus-visible, .lh input:focus-visible, .lh summary:focus-visible, .lh a:focus-visible,
+  .lh .lh-chip:focus-within{ outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ---- at a glance ---- */
+  .lh-glance{ display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 10px; }
+  .lh-fact{
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm);
+    padding: 12px 14px; box-shadow: var(--lift); display: flex; flex-direction: column; gap: 3px; min-width: 0;
+  }
+  .lh-fact span{ font-size: .6rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); }
+  .lh-fact b{ font-family: var(--font-serif); font-weight: 600; font-size: 1.35rem; line-height: 1.1; color: var(--ink); }
+  .lh-fact b small{ font-size: .9rem; color: var(--ink-soft); font-weight: 500; }
+  .lh-fact .lh-meter{ height: 4px; margin-top: 4px; }
+
+  .lh-meter{ flex: 1 1 auto; height: 8px; border-radius: 999px; background: rgba(46,36,31,.1); overflow: hidden; }
+  .lh-meter i{ display: block; height: 100%; width: 0; border-radius: 999px; background: var(--accent-deep); transition: width .25s ease; }
+
+  /* ---- next up ---- */
+  .lh-next{ display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 16px 22px; }
+  .lh-next-kick{ font-size: .64rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-deep); }
+  .lh-next b{ font-family: var(--font-serif); font-weight: 600; font-size: 1.3rem; }
+  .lh-next span{ font-size: .92rem; color: var(--ink-soft); }
+
+  /* ---- tabs, sync ---- */
+  .lh-bar{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .lh-spacer{ flex: 1 1 auto; }
+  .lh-sync{ font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft); }
+  .lh-sync[data-state="saving"]{ color: var(--gold-deep); }
+  .lh-sync[data-state="error"]{ color: var(--blade); }
+
+  /* ---- a Year ---- */
+  .lh-year{ padding: 0; overflow: hidden; }
+  .lh-year>summary{
+    list-style: none; cursor: pointer; padding: 18px 24px 16px; display: grid;
+    grid-template-columns: minmax(0,1fr) auto; gap: 4px 16px; align-items: center;
+  }
+  .lh-year>summary::-webkit-details-marker{ display: none; }
+  .lh-year h3{ font-family: var(--font-serif); font-weight: 600; font-size: 1.55rem; line-height: 1.15; margin: 0; }
+  .lh-count{ font-family: var(--font-serif); font-style: italic; font-size: 1rem; color: var(--ink-soft); white-space: nowrap; }
+  .lh-year>summary .lh-count::after{ content: "\25BE"; font-style: normal; margin-left: 10px; display: inline-block; transition: transform .15s; }
+  .lh-year:not([open])>summary .lh-count::after{ transform: rotate(-90deg); }
+  .lh-year>summary .lh-meter{ grid-column: 1 / -1; height: 5px; margin-top: 6px; }
+  .lh-year-in{ padding: 0 24px 22px; display: flex; flex-direction: column; gap: 12px; }
+  .lh-blurb{ margin: 0; font-size: .95rem; line-height: 1.5; color: var(--ink-soft); }
+
+  /* ---- a level ---- */
+  .lh-levels{ margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .lh-level{
+    background: var(--white); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+    border-radius: var(--radius-sm); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .lh-level.done{ background: transparent; border-left-color: var(--line-strong); }
+  .lh-level.done h4{ color: var(--ink-soft); }
+  .lh-level-head{ display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .lh-level-num{ font-size: .64rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); }
+  .lh-level h4{ font-family: var(--font-serif); font-weight: 600; font-size: 1.25rem; line-height: 1.2; margin: 0; }
+  .lh-bricks{ font-size: .78rem; font-weight: 600; color: var(--gold-deep); white-space: nowrap; }
+  .lh-flag{
+    font-size: .6rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--on-accent);
+    background: var(--dusk); border-radius: 999px; padding: 3px 9px;
+  }
+  .lh-links{ margin-left: auto; font-size: .82rem; white-space: nowrap; }
+  .lh-ticks{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .lh-sep{ width: 1px; align-self: stretch; background: var(--line); margin: 2px 4px; }
+  .lh-crest-label{ font-size: .6rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); margin-right: 2px; }
+
+  /* a tick that looks like a pill: the checkbox is there for keyboards and
+     screen readers, the span is what you see */
+  .lh-chip{ position: relative; display: inline-flex; cursor: pointer; border-radius: 999px; }
+  .lh-chip input{ position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .lh-chip span{
+    --c: var(--accent-deep);
+    display: inline-flex; align-items: center; gap: 5px; font-size: .8rem; font-weight: 500; line-height: 1;
+    padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--ink); background: var(--white);
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  .lh-chip span::before{ content: ""; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--c); box-sizing: border-box; }
+  .lh-chip input:checked + span{ background: var(--c); border-color: var(--c); color: #fff; }
+  .lh-chip input:checked + span::before{ content: "\2713"; border: 0; width: auto; height: auto; font-size: .78rem; line-height: 1; }
+  .lh-chip:hover span{ border-color: var(--c); }
+  .lh-chip.house span{ padding: 7px 10px; font-weight: 600; min-width: 34px; justify-content: center; }
+  .lh-chip.house span::before{ display: none; }
+  .lh-chip.house.gry span{ --c: var(--gry); color: var(--gry); }
+  .lh-chip.house.huf span{ --c: var(--huf); color: #8A6A10; }
+  .lh-chip.house.rav span{ --c: var(--rav); color: var(--rav); }
+  .lh-chip.house.sly span{ --c: var(--sly); color: var(--sly); }
+  .lh-chip.house input:checked + span{ color: #fff; }
+
+  .lh-yearbrick{
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px;
+    border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); font-size: .9rem; color: var(--ink-soft);
+  }
+
+  /* ---- castle areas ---- */
+  .lh-areas{ display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; align-items: start; }
+  .lh-area{ padding: 16px 18px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .lh-area-head{ display: flex; align-items: baseline; gap: 10px; }
+  .lh-area h3{ font-family: var(--font-serif); font-weight: 600; font-size: 1.2rem; line-height: 1.2; margin: 0; flex: 1 1 auto; }
+  .lh-area .lh-count{ font-size: .92rem; }
+  .lh-area-note{ margin: 0; font-size: .82rem; line-height: 1.45; color: var(--ink-soft); font-style: italic; }
+  .lh-items{ margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  .lh-item{ display: grid; grid-template-columns: auto minmax(0,1fr); gap: 2px 10px; align-items: start; font-size: .9rem; line-height: 1.45; }
+  .lh-item>input{ width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--c, var(--accent-deep)); cursor: pointer; }
+  .lh-item[data-k="student"]{ --c: var(--k-student); }
+  .lh-item[data-k="gold"]{ --c: var(--k-gold); }
+  .lh-item[data-k="red"]{ --c: var(--k-red); }
+  .lh-item label{ cursor: pointer; }
+  .lh-kind{ font-size: .6rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--c); margin-right: 6px; white-space: nowrap; }
+  .lh-item b{ font-weight: 600; }
+  .lh-cost{ color: var(--ink-soft); font-size: .8rem; white-space: nowrap; }
+  .lh-item.done label{ color: var(--ink-soft); text-decoration: line-through; text-decoration-thickness: 1px; }
+  .lh-bought{ grid-column: 2; display: flex; align-items: center; gap: 6px; font-size: .78rem; color: var(--ink-soft); }
+  .lh-bought input{ width: 15px; height: 15px; margin: 0; accent-color: var(--k-red); cursor: pointer; }
+
+  /* ---- extras ---- */
+  .lh-panels{ display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; align-items: start; }
+  .lh-panels .pp-panel{ display: flex; flex-direction: column; gap: 10px; }
+  .lh-sub{ margin: 0; font-size: .86rem; line-height: 1.45; color: var(--ink-soft); }
+  .lh-counter{ display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 2px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  .lh-counter:first-of-type{ border-top: 0; }
+  .lh-counter b{ font-weight: 600; font-size: .92rem; }
+  .lh-counter small{ grid-column: 1; font-size: .78rem; color: var(--ink-soft); }
+  .lh-step{ grid-row: 1 / span 2; grid-column: 2; display: inline-flex; align-items: center; gap: 4px; }
+  .lh-step button{
+    width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--white);
+    font: inherit; font-size: 1rem; line-height: 1; cursor: pointer; color: var(--ink);
+  }
+  .lh-step button:hover{ border-color: var(--accent); color: var(--accent-deep); }
+  .lh-step input{
+    width: 52px; text-align: center; font: inherit; font-size: .95rem; padding: 4px 2px;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--white); color: var(--ink);
+  }
+  .lh-step em{ font-style: normal; font-size: .82rem; color: var(--ink-soft); min-width: 34px; }
+
+  /* ---- trophies ---- */
+  .lh-trophies{ margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .lh-trophy{
+    display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 2px 12px; align-items: center;
+    background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 14px;
+  }
+  .lh-trophy>input{ grid-row: 1 / span 2; width: 19px; height: 19px; margin: 0; accent-color: var(--gold-deep); cursor: pointer; }
+  .lh-trophy h4{ font-family: var(--font-serif); font-weight: 600; font-size: 1.12rem; line-height: 1.2; margin: 0; }
+  .lh-trophy p{ grid-column: 2; margin: 0; font-size: .88rem; line-height: 1.45; color: var(--ink-soft); }
+  .lh-trophy.plat{ border-color: var(--line-gold); background: linear-gradient(90deg, rgba(201,162,39,.10), transparent 60%); }
+  .lh-trophy.done{ background: transparent; }
+  .lh-trophy.done h4{ color: var(--ink-soft); text-decoration: line-through; text-decoration-thickness: 1px; }
+  .lh-track{ grid-row: 1 / span 2; grid-column: 3; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 92px; }
+  .lh-track span{ font-size: .78rem; color: var(--ink-soft); white-space: nowrap; }
+  .lh-track .lh-meter{ width: 92px; flex: 0 0 auto; height: 5px; }
+  .lh-ready{ font-size: .6rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--sage-deep); }
+
+  .lh-group-head{ display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .lh-group-head h3{ font-family: var(--font-serif); font-weight: 600; font-size: 1.45rem; margin: 0; }
+
+  .lh-none{ margin: 0; font-family: var(--font-serif); font-style: italic; color: var(--ink-soft); }
+  .lh-foot{ font-family: var(--font-serif); font-style: italic; font-size: .92rem; color: var(--ink-soft); text-align: center; max-width: 660px; margin: 4px auto 0; line-height: 1.5; }
+  .lh-reset{ background: none; border: 0; padding: 0; font: inherit; color: var(--accent-deep); cursor: pointer; text-decoration: underline; }
+
+  @media (max-width: 860px){
+    .lh-glance{ grid-template-columns: repeat(3,minmax(0,1fr)); }
+    .lh-areas, .lh-panels{ grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px){
+    .lh-glance{ grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .lh-year>summary{ padding: 16px 16px 14px; }
+    .lh-year-in{ padding: 0 12px 16px; }
+    .lh-year h3{ font-size: 1.3rem; }
+    .lh-level{ padding: 11px 11px; }
+    .lh-links{ margin-left: 0; width: 100%; }
+    .lh-sep{ display: none; }
+    .lh-trophy{ grid-template-columns: auto minmax(0,1fr); }
+    .lh-track{ grid-row: auto; grid-column: 2; align-items: flex-start; }
+  }
+  @media (prefers-reduced-motion: reduce){ .lh *{ transition: none !important; } }
+  @media print{
+    .lh-bar, .lh-reset{ display: none; }
+  }
+</style>
+</head>
+<body class="pp-sidequest" data-nav-eyebrow="Game Quest" data-nav-title="LEGO Harry Potter">
+
+<div class="pp-wrap">
+
+  <div class="pp-page-title">
+    <h2>LEGO Harry Potter</h2>
+  </div>
+
+  <div class="lh">
+    <p class="lh-intro">Years 1&ndash;4, all the way to 100%: every story level and what's hidden in it, the castle in between, the shop, Gringotts and the trophies. Ticks save for both of us.</p>
+
+    <div class="lh-glance" id="glance"></div>
+
+    <section class="pp-panel lh-next" id="next"></section>
+
+    <div class="lh-bar" role="tablist" aria-label="Sections">
+      <button class="pp-pill" type="button" data-tab="story"    aria-pressed="true">Story levels</button>
+      <button class="pp-pill" type="button" data-tab="hogwarts" aria-pressed="false">Hogwarts</button>
+      <button class="pp-pill" type="button" data-tab="extras"   aria-pressed="false">Diagon Alley &amp; extras</button>
+      <button class="pp-pill" type="button" data-tab="trophies" aria-pressed="false">Trophies</button>
+      <span class="lh-spacer"></span>
+      <button class="pp-pill" type="button" id="hideDone" aria-pressed="false">Hide done</button>
+      <span class="lh-sync" id="sync" data-state="idle">Connecting</span>
+    </div>
+
+    <div class="lh-bar" id="kinds" hidden>
+      <button class="pp-pill" type="button" data-kind="all"     aria-pressed="true">Everything</button>
+      <button class="pp-pill" type="button" data-kind="student" aria-pressed="false">Students in Peril</button>
+      <button class="pp-pill" type="button" data-kind="gold"    aria-pressed="false">Gold Bricks</button>
+      <button class="pp-pill" type="button" data-kind="red"     aria-pressed="false">Red Bricks</button>
+    </div>
+
+    <div id="body" style="display:flex;flex-direction:column;gap:18px;"></div>
+
+    <p class="lh-foot">Built from <a href="https://www.ign.com/wikis/lego-harry-potter-years-1-4/Walkthrough" target="_blank" rel="noopener">IGN's guide</a> on 17 December 2026; each level links to its walkthrough there. Starting over? <button class="lh-reset" type="button" id="reset">Clear every tick</button>.</p>
+  </div>
+
+  <footer class="pp-footer">
+    <p class="pp-footer-flourish">&#9813; &mdash;&mdash;&mdash;&mdash; &#9876; &mdash;&mdash;&mdash;&mdash; &#9813;</p>
+    <p class="pp-footer-estab">Princess &amp; Paladin</p>
+    <p>Est. 2021</p>
+  </footer>
+
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script src="/assets/pp-firebase.js"></script>
+<script src="lego-hp-data.js"></script>
+<script>
+"use strict";
+
+const DOC_PATH  = "sidequest/lego-hp";
+const CACHE_KEY = "pp_lego_hp";
+const FOLD_KEY  = "pp_lego_hp_folds";
+const VIEW_KEY  = "pp_lego_hp_view";
+const TABS      = ["story","hogwarts","extras","trophies"];
+const KIND_LABEL = { student:"Student", gold:"Gold Brick", red:"Red Brick" };
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+
+let state = { done:{}, counts:{} };
+let docRef = null, saving = false, saveTimer = null;
+let tab = "story", kind = "all", hideDone = false;
+let folds = new Set();
+
+try{ folds = new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || "[]")); }catch(e){}
+try{
+  const v = JSON.parse(localStorage.getItem(VIEW_KEY) || "null");
+  if(v){ hideDone = !!v.hideDone; if(KIND_LABEL[v.kind]) kind = v.kind; if(TABS.includes(v.tab)) tab = v.tab; }
+}catch(e){}
+if(TABS.includes(location.hash.slice(1))) tab = location.hash.slice(1);
+
+/* ---------------- the sums ---------------- */
+const on  = id => !!state.done[id];
+const cnt = id => Math.max(0, Math.min(COUNTERS.find(c => c.id === id).max, +state.counts[id] || 0));
+const sum = (arr, f) => arr.reduce((n, x) => n + f(x), 0);
+
+const LEVELS  = YEARS.flatMap(y => y.levels.map(l => Object.assign({ year:y.n }, l)));
+const CASTLE  = AREAS.flatMap(a => a.items);
+const C_STU   = CASTLE.filter(i => i.kind === "student");
+const C_GOLD  = CASTLE.filter(i => i.kind === "gold");
+const C_RED   = CASTLE.filter(i => i.kind === "red");
+const TROPHIES = TROPHY_GROUPS.flatMap(g => g.trophies);
+const CASTLE_STUDENTS = 26;   // what the game counts; IGN lists 27 spots
+
+const crestsIn  = l => sum(HOUSES, h => on(`${l.id}:${h.key}`) ? 1 : 0);
+const levelBricks = l => (on(`${l.id}:story`) ? 1 : 0) + (on(`${l.id}:wiz`) ? 1 : 0) + (on(`${l.id}:stu`) ? 1 : 0) + (crestsIn(l) === 4 ? 1 : 0);
+const levelTicks  = l => (on(`${l.id}:story`) ? 1 : 0) + (on(`${l.id}:wiz`) ? 1 : 0) + (on(`${l.id}:stu`) ? 1 : 0) + (on(`${l.id}:tok`) ? 1 : 0) + crestsIn(l);
+const levelDone   = l => levelTicks(l) === 8;
+const yearLevels  = n => LEVELS.filter(l => l.year === n);
+
+function totals(){
+  const castleStu = Math.min(CASTLE_STUDENTS, sum(C_STU, i => on(i.id) ? 1 : 0));
+  const t = {
+    story:    sum(LEVELS, l => on(`${l.id}:story`) ? 1 : 0),
+    wizard:   sum(LEVELS, l => on(`${l.id}:wiz`) ? 1 : 0),
+    tokens:   sum(LEVELS, l => on(`${l.id}:tok`) ? 1 : 0),
+    crests:   sum(LEVELS, crestsIn),
+    students: sum(LEVELS, l => on(`${l.id}:stu`) ? 1 : 0) + castleStu,
+    reds:     sum(C_RED, i => on(i.id) ? 1 : 0),
+    bought:   sum(C_RED, i => on("buy:" + i.id) ? 1 : 0) + sum(SHOP_REDS, r => on("buy:" + r.id) ? 1 : 0),
+    characters: cnt("characters"),
+    trophies: sum(TROPHIES, x => on("t:" + x.id) ? 1 : 0)
+  };
+  t.gold = sum(LEVELS, levelBricks)
+         + sum(YEARS, y => on("yr:" + y.n) ? 1 : 0)
+         + castleStu
+         + sum(C_GOLD, i => on(i.id) ? 1 : 0)
+         + cnt("lessons") + cnt("shopGold")
+         + sum(BONUS, b => on(b.id) ? 1 : 0)
+         + sum(DIAGON, d => on(d.id) ? 1 : 0);
+  /* a rough stand-in for the game's own percentage: every kind of thing
+     counts the same, so 167 characters don't drown out 24 levels */
+  const parts = [t.story/24, t.gold/200, t.students/50, t.crests/96, t.reds/C_RED.length,
+                 t.bought/(C_RED.length + SHOP_REDS.length), t.characters/167, t.tokens/24];
+  t.overall = Math.round(sum(parts, p => p) / parts.length * 100);
+  return t;
+}
+
+/* how far along a trophy is: [have, need] */
+function track(key, t){
+  const m = key.match(/^(story|crest)(\d)$/);
+  if(m){
+    const ls = yearLevels(+m[2]);
+    return m[1] === "story" ? [sum(ls, l => on(`${l.id}:story`) ? 1 : 0), 6] : [sum(ls, crestsIn), 24];
+  }
+  switch(key){
+    case "story":    return [t.story, 24];
+    case "students": return [t.students, 50];
+    case "wizard":   return [t.wizard, 24];
+    case "reds":     return [t.reds, C_RED.length];
+    case "gold":     return [t.gold, 200];
+    case "overall":  return [t.overall, 100];
+    case "trophies": return [sum(TROPHIES, x => !x.plat && on("t:" + x.id) ? 1 : 0), TROPHIES.length - 1];
+  }
+  return null;
+}
+
+/* ---------------- storage ---------------- */
+function setSync(st, text){ const el = $("sync"); el.textContent = text; el.setAttribute("data-state", st); }
+function writeCache(){ try{ localStorage.setItem(CACHE_KEY, JSON.stringify(state)); }catch(e){} }
+function loadCache(){
+  try{
+    const p = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+    if(p) state = { done: p.done || {}, counts: p.counts || {} };
+  }catch(e){}
+}
+function save(){
+  writeCache();
+  render();
+  if(!docRef) return;
+  setSync("saving","Saving");
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    saving = true;
+    docRef.set({ done: state.done, counts: state.counts, updated: Date.now() })
+      .then(() => setSync("idle","Synced"))
+      .catch(e => { console.error(e); setSync("error","Couldn't save"); })
+      .finally(() => { saving = false; });
+  }, 500);
+}
+function startFirebase(){
+  try{
+    firebase.initializeApp(window.PPFirebaseConfig);
+    docRef = firebase.firestore().doc(DOC_PATH);
+    docRef.onSnapshot(snap => {
+      if(saving) return;
+      const d = snap.data();
+      if(d){ state = { done: d.done || {}, counts: d.counts || {} }; writeCache(); render(); }
+      setSync("idle","Synced");
+    }, err => { console.error(err); setSync("error","Offline — saved here"); });
+  }catch(err){
+    console.error("Firestore unavailable, working from the local copy:", err);
+    setSync("error","Offline");
+  }
+}
+
+/* ---------------- bits ---------------- */
+const meter = (have, need) => `<div class="lh-meter" aria-hidden="true"><i style="width:${need ? Math.round(have / need * 100) : 0}%"></i></div>`;
+const chip  = (id, label, cls = "", aria = "") =>
+  `<label class="lh-chip ${cls}"><input type="checkbox" data-tick="${id}"${on(id) ? " checked" : ""}${aria ? ` aria-label="${esc(aria)}"` : ""}><span>${label}</span></label>`;
+const tickRow = (id, kindKey, html) =>
+  `<li class="lh-item${on(id) ? " done" : ""}" data-k="${kindKey}">
+    <input type="checkbox" id="cb-${id}" data-tick="${id}"${on(id) ? " checked" : ""}>
+    <label for="cb-${id}">${html}</label>
+  </li>`;
+
+/* ---------------- the top ---------------- */
+function renderTop(t){
+  const facts = [
+    ["Gold Bricks", t.gold, 200],
+    ["Students in Peril", t.students, 50],
+    ["House Crests", t.crests, 96],
+    ["Red Bricks found", t.reds, C_RED.length],
+    ["Characters", t.characters, 167],
+    ["Trophies", t.trophies, TROPHIES.length]
+  ];
+  $("glance").innerHTML = facts.map(([label, have, need]) =>
+    `<div class="lh-fact"><span>${label}</span><b>${have}<small> / ${need}</small></b>${meter(have, need)}</div>`).join("");
+
+  const nextStory = LEVELS.find(l => !on(`${l.id}:story`));
+  const nextFree  = LEVELS.find(l => on(`${l.id}:story`) && !levelDone(l));
+  let html;
+  if(nextStory){
+    html = `<span class="lh-next-kick">Next story level</span><b>${esc(nextStory.name)}</b>
+      <span>Year ${nextStory.year} &middot; <a href="${IGN}${nextStory.slug}" target="_blank" rel="noopener">walkthrough</a>${nextFree ? ` &middot; Free Play waiting: ${esc(nextFree.name)}` : ""}</span>`;
+  }else if(nextFree){
+    html = `<span class="lh-next-kick">Free Play next</span><b>${esc(nextFree.name)}</b>
+      <span>still to find: ${missing(nextFree).join(", ")} &middot; <a href="${IGN}${part2(nextFree)}" target="_blank" rel="noopener">collectibles</a></span>`;
+  }else{
+    const left = CASTLE.filter(i => !on(i.id)).length;
+    html = `<span class="lh-next-kick">Every level is done</span><b>${left ? `${left} left in the castle` : "The castle is cleared too"}</b>
+      <span>about ${t.overall}% of the way to 100%</span>`;
+  }
+  $("next").innerHTML = html;
+}
+const part2 = l => l.part2 || `${l.slug}_-_Part_2`;
+function missing(l){
+  const out = [];
+  const crests = HOUSES.filter(h => !on(`${l.id}:${h.key}`)).map(h => h.name);
+  if(crests.length) out.push(crests.length === 4 ? "all four crests" : crests.join(" & ") + " crest");
+  if(!on(`${l.id}:stu`)) out.push("the student");
+  if(!on(`${l.id}:tok`)) out.push("character tokens");
+  if(!on(`${l.id}:wiz`)) out.push("True Wizard");
+  return out;
+}
+
+/* ---------------- Story levels ---------------- */
+function levelHTML(l, i){
+  const bricks = levelBricks(l);
+  const freePlay = on(`${l.id}:story`) && !levelDone(l);
+  const houses = HOUSES.map(h => chip(`${l.id}:${h.key}`, h.name[0],
+    `house ${h.key === "cg" ? "gry" : h.key === "ch" ? "huf" : h.key === "cr" ? "rav" : "sly"}`, `${h.name} crest piece`)).join("");
+  return `<li class="lh-level${levelDone(l) ? " done" : ""}">
+    <div class="lh-level-head">
+      <span class="lh-level-num">Level ${i + 1}</span>
+      <h4>${esc(l.name)}</h4>
+      <span class="lh-bricks" title="Gold Bricks from this level">${bricks} / 4 bricks</span>
+      ${freePlay ? `<span class="lh-flag">Free Play</span>` : ""}
+      <span class="lh-links"><a href="${IGN}${l.slug}" target="_blank" rel="noopener">Walkthrough</a> &middot; <a href="${IGN}${part2(l)}" target="_blank" rel="noopener">Collectibles</a></span>
+    </div>
+    <div class="lh-ticks">
+      ${chip(`${l.id}:story`, "Story done")}
+      <span class="lh-sep"></span>
+      <span class="lh-crest-label">Crest</span>${houses}
+      <span class="lh-sep"></span>
+      ${chip(`${l.id}:stu`, "Student")}
+      ${chip(`${l.id}:tok`, "All tokens")}
+      ${chip(`${l.id}:wiz`, "True Wizard")}
+    </div>
+  </li>`;
+}
+function renderStory(){
+  return `<p class="lh-sub" style="text-align:center">Play each level once for the story, then again in Free Play with other characters for the crest pieces, the student and the tokens. Four Gold Bricks a level: the story, True Wizard, the student and the full crest.</p>` + YEARS.map(y => {
+    const ls = yearLevels(y.n);
+    const finished = sum(ls, l => on(`${l.id}:story`) ? 1 : 0);
+    const bricks = sum(ls, levelBricks);
+    const rows = ls.map((l, i) => [l, i]).filter(([l]) => !(hideDone && levelDone(l)));
+    const yr = "yr:" + y.n;
+    const yearBrick = (hideDone && on(yr)) ? "" :
+      `<div class="lh-yearbrick">${chip(yr, "Leaky Cauldron brick")}<span>Build it in the basement once all 24 of this Year's level bricks are in (${bricks} / 24).</span></div>`;
+    return `<details class="pp-panel lh-year" data-fold="year${y.n}"${folds.has("year" + y.n) ? "" : " open"}>
+      <summary>
+        <h3>${y.title}</h3>
+        <span class="lh-count">${finished} of 6 &middot; ${bricks} / 24 bricks</span>
+        ${meter(sum(ls, levelTicks), 48)}
+      </summary>
+      <div class="lh-year-in">
+        <p class="lh-blurb">${esc(y.blurb)}</p>
+        ${rows.length ? `<ol class="lh-levels">${rows.map(([l, i]) => levelHTML(l, i)).join("")}</ol>` : `<p class="lh-none">Every level this Year is done.</p>`}
+        ${yearBrick}
+      </div>
+    </details>`;
+  }).join("");
+}
+
+/* ---------------- Hogwarts ---------------- */
+function itemHTML(i){
+  if(i.kind !== "red"){
+    return tickRow(i.id, i.kind, `<span class="lh-kind">${KIND_LABEL[i.kind]}</span>${esc(i.text)}`);
+  }
+  const buy = "buy:" + i.id;
+  return `<li class="lh-item${on(i.id) ? " done" : ""}" data-k="red">
+    <input type="checkbox" id="cb-${i.id}" data-tick="${i.id}"${on(i.id) ? " checked" : ""}>
+    <label for="cb-${i.id}"><span class="lh-kind">Red Brick</span><b>${esc(i.name)}</b> <span class="lh-cost">${i.cost} studs</span><br>${esc(i.text)}</label>
+    <span class="lh-bought"><input type="checkbox" id="cb-${buy}" data-tick="${buy}"${on(buy) ? " checked" : ""}><label for="cb-${buy}">Bought in the shop</label></span>
+  </li>`;
+}
+const itemFinished = i => i.kind === "red" ? on(i.id) && on("buy:" + i.id) : on(i.id);
+function renderHogwarts(){
+  const cards = AREAS.map(a => {
+    const mine = a.items.filter(i => kind === "all" || i.kind === kind);
+    if(!mine.length) return "";
+    const shown = mine.filter(i => !(hideDone && itemFinished(i)));
+    if(!shown.length) return "";
+    const have = sum(mine, i => on(i.id) ? 1 : 0);
+    return `<section class="pp-panel lh-area">
+      <div class="lh-area-head"><h3>${esc(a.name)}</h3><span class="lh-count">${have} / ${mine.length}</span></div>
+      ${a.note ? `<p class="lh-area-note">${esc(a.note)}</p>` : ""}
+      <ul class="lh-items">${shown.map(itemHTML).join("")}</ul>
+    </section>`;
+  }).join("");
+  const stu = sum(C_STU, i => on(i.id) ? 1 : 0);
+  return `<p class="lh-sub" style="text-align:center">Everything hidden around the castle, area by area. Red Bricks go to the nearest owl, then get bought in Diagon Alley.
+    IGN lists ${C_STU.length} spots for the ${CASTLE_STUDENTS} castle students (${stu} ticked), so one is probably a repeat.</p>
+    ${cards ? `<div class="lh-areas">${cards}</div>` : `<p class="lh-none" style="text-align:center">Nothing left of that kind in the castle.</p>`}`;
+}
+
+/* ---------------- Diagon Alley & extras ---------------- */
+function counterHTML(c){
+  return `<div class="lh-counter">
+    <b>${esc(c.label)}</b>
+    <span class="lh-step">
+      <button type="button" data-bump="${c.id}" data-by="-1" aria-label="One fewer">&minus;</button>
+      <input type="number" min="0" max="${c.max}" inputmode="numeric" data-count="${c.id}" value="${cnt(c.id)}" aria-label="${esc(c.label)}">
+      <button type="button" data-bump="${c.id}" data-by="1" aria-label="One more">+</button>
+      <em>/ ${c.max}</em>
+    </span>
+    <small>${esc(c.note)}</small>
+  </div>`;
+}
+function renderExtras(){
+  const keep = id => !(hideDone && on(id));
+  const diagon = DIAGON.filter(d => keep(d.id)).map(d => tickRow(d.id, "gold", `<span class="lh-kind">Gold Brick</span>${esc(d.text)}`)).join("");
+  const reds = SHOP_REDS.filter(r => keep("buy:" + r.id)).map(r => tickRow("buy:" + r.id, "red",
+    `<span class="lh-kind">Red Brick</span><b>${esc(r.name)}</b> <span class="lh-cost">${r.cost} studs</span>`)).join("");
+  const bonus = BONUS.filter(b => keep(b.id)).map(b => tickRow(b.id, "gold",
+    `<b>Bonus level ${BONUS.indexOf(b) + 1}.</b> ${esc(b.text)}`)).join("");
+  const bonusDone = sum(BONUS, b => on(b.id) ? 1 : 0);
+  return `<div class="lh-panels">
+    <section class="pp-panel">
+      <h2 class="pp-panel-title">The shop</h2>
+      <p class="lh-sub">Wiseacre's in Diagon Alley: where tokens become characters and found Red Bricks become extras.</p>
+      ${COUNTERS.filter(c => c.id !== "lessons").map(counterHTML).join("")}
+      <p class="lh-sub">Red Bricks on sale from the start:</p>
+      ${reds ? `<ul class="lh-items">${reds}</ul>` : `<p class="lh-none">All four bought.</p>`}
+    </section>
+    <section class="pp-panel">
+      <h2 class="pp-panel-title">Hidden in the alleys</h2>
+      ${diagon ? `<ul class="lh-items">${diagon}</ul>` : `<p class="lh-none">Both found.</p>`}
+      ${counterHTML(COUNTERS.find(c => c.id === "lessons"))}
+    </section>
+    <section class="pp-panel" style="grid-column:1/-1">
+      <h2 class="pp-panel-title">Gringotts bonus levels &middot; ${bonusDone} / ${BONUS.length}</h2>
+      <p class="lh-sub">In the Gringotts vault. Each costs 5 Gold Bricks to open and gives one back when it's done.</p>
+      ${bonus ? `<ul class="lh-items">${bonus}</ul>` : `<p class="lh-none">All ten done.</p>`}
+    </section>
+  </div>`;
+}
+
+/* ---------------- Trophies ---------------- */
+function renderTrophies(t){
+  return TROPHY_GROUPS.map(g => {
+    const rows = g.trophies.filter(x => !(hideDone && on("t:" + x.id))).map(x => {
+      const id = "t:" + x.id, tr = x.track ? track(x.track, t) : null;
+      const ready = tr && tr[0] >= tr[1] && !on(id);
+      const trackHTML = tr ? `<div class="lh-track">${ready ? `<span class="lh-ready">Should be yours</span>` : ""}
+          <span>${x.track === "overall" ? `about ${tr[0]}%` : `${tr[0]} / ${tr[1]}`}</span>${meter(tr[0], tr[1])}</div>` : "";
+      return `<li class="lh-trophy${on(id) ? " done" : ""}${x.plat ? " plat" : ""}">
+        <input type="checkbox" data-tick="${id}"${on(id) ? " checked" : ""} aria-label="${esc(x.name)}">
+        <h4>${esc(x.name)}</h4>${trackHTML}<p>${esc(x.text)}</p>
+      </li>`;
+    }).join("");
+    const have = sum(g.trophies, x => on("t:" + x.id) ? 1 : 0);
+    return `<section class="pp-panel" style="display:flex;flex-direction:column;gap:12px">
+      <div class="lh-group-head"><h3>${g.title}</h3><span class="lh-count">${have} / ${g.trophies.length}</span></div>
+      <p class="lh-sub">${g.note}</p>
+      ${rows ? `<ul class="lh-trophies">${rows}</ul>` : `<p class="lh-none">All of these are ours.</p>`}
+    </section>`;
+  }).join("") + `<p class="lh-sub" style="text-align:center">IGN's list is the PS3 / Xbox 360 one. Tick a trophy when it pops; the counts beside them come from the ticks on the other tabs.</p>`;
+}
+
+/* ---------------- render ---------------- */
+function render(){
+  /* keep focus and scroll steady across a redraw */
+  const focusId = document.activeElement && (document.activeElement.dataset.tick || document.activeElement.dataset.count);
+  const t = totals();
+  renderTop(t);
+  $("body").innerHTML =
+    tab === "story"    ? renderStory() :
+    tab === "hogwarts" ? renderHogwarts() :
+    tab === "extras"   ? renderExtras() : renderTrophies(t);
+  document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tab === tab)));
+  document.querySelectorAll("[data-kind]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.kind === kind)));
+  $("kinds").hidden = tab !== "hogwarts";
+  $("hideDone").setAttribute("aria-pressed", String(hideDone));
+  if(focusId){
+    const el = document.querySelector(`[data-tick="${CSS.escape(focusId)}"],[data-count="${CSS.escape(focusId)}"]`);
+    if(el) el.focus({ preventScroll:true });
+  }
+}
+
+/* ---------------- events ---------------- */
+$("body").addEventListener("change", e => {
+  const cb = e.target.closest("[data-tick]");
+  if(cb){
+    if(cb.checked) state.done[cb.dataset.tick] = true; else delete state.done[cb.dataset.tick];
+    save(); return;
+  }
+  const n = e.target.closest("[data-count]");
+  if(n){ setCount(n.dataset.count, +n.value); }
+});
+$("body").addEventListener("click", e => {
+  const b = e.target.closest("[data-bump]");
+  if(b) setCount(b.dataset.bump, cnt(b.dataset.bump) + (+b.dataset.by));
+});
+function setCount(id, n){
+  const c = COUNTERS.find(x => x.id === id);
+  n = Math.max(0, Math.min(c.max, Math.round(n) || 0));
+  if(n) state.counts[id] = n; else delete state.counts[id];
+  save();
+}
+/* toggle doesn't bubble, so listen on the way down; only Year panels fold */
+$("body").addEventListener("toggle", e => {
+  const d = e.target;
+  if(!d.dataset || !d.dataset.fold) return;
+  if(d.open) folds.delete(d.dataset.fold); else folds.add(d.dataset.fold);
+  try{ localStorage.setItem(FOLD_KEY, JSON.stringify([...folds])); }catch(err){}
+}, true);
+
+function saveView(){ try{ localStorage.setItem(VIEW_KEY, JSON.stringify({ tab, kind, hideDone })); }catch(e){} }
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
+  tab = b.dataset.tab; history.replaceState(null, "", "#" + tab); saveView(); render();
+});
+document.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => { kind = b.dataset.kind; saveView(); render(); });
+window.addEventListener("hashchange", () => {
+  const h = location.hash.slice(1);
+  if(TABS.includes(h) && h !== tab){ tab = h; saveView(); render(); }
+});
+$("hideDone").onclick = () => { hideDone = !hideDone; saveView(); render(); };
+$("reset").onclick = () => {
+  if(!confirm("Clear every tick and count on this page, for both of us?")) return;
+  state = { done:{}, counts:{} };
+  save();
+};
+
+loadCache();
+render();
+startFirebase();
+</script>
+<script src="/assets/pp-nav.js" defer></script>
+</body>
+</html>
