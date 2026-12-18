@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
-<title>LEGO Harry Potter &middot; Years 1&ndash;4</title>
+<title>LEGO Harry Potter</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -14,16 +14,29 @@
 
 <style>
   /* ======================================================================
-     LEGO HARRY POTTER: YEARS 1–4
+     LEGO HARRY POTTER: YEARS 1–4 AND YEARS 5–7
 
-     Our 100% tracker: every story level and what's in it, every castle
-     collectible by area, the shop and Gringotts, and the trophies, each
-     showing how close it is.
+     Our 100% tracker for both games: every story level and what's in it,
+     everything between the levels by area, the shops and extras, and the
+     trophies, each showing how close it is.
 
-     Everything to tick is in lego-hp-data.js, built from IGN's guide. This
-     page draws it and keeps the ticks.
+     Everything to tick is in data-1-4.js and data-5-7.js, built from IGN's
+     guides. Each pushes one game onto window.LEGO_GAMES; this page draws
+     whichever is picked and keeps its ticks.
 
-     Firestore: sidequest/lego-hp  { done:{tickId:true}, counts:{counterId:n} }
+     A game's shape:
+       years[]     { key, title, blurb, levels[{ id, name, slug, stu? }] }
+       areas[]     { id, name, region?, note?, items[{ id, kind, text, name? }] }
+                   kind: student | gold | red
+       counters[]  { id, label, max, gold?, note }
+       extras[]    panels { title, text?, counters[], ticks[{ id, kind, ... }] }
+       chars[]     [name, cost, where, page?]  where = a level id, "start" or a place
+                   ticks found:<slug> (token) and got:<slug> (bought)
+       trophyGroups[] { title, note, trophies[{ id, name, text, track?, plat? }] }
+
+     Firestore, one document per game:
+       sidequest/lego-hp      Years 1–4  { done:{tickId:true}, counts:{counterId:n} }
+       sidequest/lego-hp-5-7  Years 5–7  (same)
      ====================================================================== */
 
   .lh [hidden]{ display: none !important; }
@@ -42,12 +55,18 @@
   .lh button:focus-visible, .lh input:focus-visible, .lh summary:focus-visible, .lh a:focus-visible,
   .lh .lh-chip:focus-within{ outline: 2px solid var(--accent); outline-offset: 2px; }
 
+  /* ---- which game ---- */
+  .lh-games{ display: flex; justify-content: center; gap: 8px; }
+  .lh-games .pp-pill{ font-size: .86rem; padding-left: 20px; padding-right: 20px; }
+
   /* ---- at a glance ---- */
   .lh-glance{ display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 10px; }
   .lh-fact{
     background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm);
     padding: 12px 14px; box-shadow: var(--lift); display: flex; flex-direction: column; gap: 3px; min-width: 0;
+    font: inherit; text-align: left; color: inherit; cursor: pointer; transition: border-color .15s;
   }
+  .lh-fact:hover{ border-color: var(--accent); }
   .lh-fact span{ font-size: .6rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); }
   .lh-fact b{ font-family: var(--font-serif); font-weight: 600; font-size: 1.35rem; line-height: 1.1; color: var(--ink); }
   .lh-fact b small{ font-size: .9rem; color: var(--ink-soft); font-weight: 500; }
@@ -68,6 +87,28 @@
   .lh-sync{ font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft); }
   .lh-sync[data-state="saving"]{ color: var(--gold-deep); }
   .lh-sync[data-state="error"]{ color: var(--blade); }
+  .lh-search{
+    flex: 1 1 260px; min-width: 0; font: inherit; font-size: .95rem; padding: 10px 16px;
+    border: 1px solid var(--line-strong); border-radius: 999px; background: var(--white); color: var(--ink);
+  }
+  .lh-search:focus{ outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+  .lh-results-head{ display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 12px; }
+
+  /* ---- characters ---- */
+  .lh-chars{ margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  .lh-char{
+    display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 2px 14px; align-items: center;
+    background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 9px 12px;
+  }
+  .lh-char.done{ background: transparent; }
+  .lh-char.done b{ color: var(--ink-soft); text-decoration: line-through; text-decoration-thickness: 1px; }
+  .lh-char b{ font-weight: 600; font-size: .95rem; }
+  .lh-char-where{ grid-column: 1; font-size: .82rem; line-height: 1.4; color: var(--ink-soft); }
+  .lh-char-ticks{ grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 6px; }
+  .lh-place{ font-family: var(--font-serif); font-weight: 600; font-size: 1.15rem; margin: 6px 0 0; display: flex; align-items: baseline; gap: 10px; }
+  .lh-place .lh-count{ font-size: .9rem; font-weight: 400; }
+  .lh-tokens{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .lh-chip.tok span{ --c: var(--dusk); font-size: .76rem; padding: 6px 10px; }
 
   /* ---- a Year ---- */
   .lh-year{ padding: 0; overflow: hidden; }
@@ -104,6 +145,8 @@
   .lh-ticks{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .lh-sep{ width: 1px; align-self: stretch; background: var(--line); margin: 2px 4px; }
   .lh-crest-label{ font-size: .6rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); margin-right: 2px; }
+  .lh-hint{ margin: 0; font-size: .84rem; line-height: 1.45; color: var(--ink-soft); }
+  .lh-hint b{ font-size: .6rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--k-student); margin-right: 6px; }
 
   /* a tick that looks like a pill: the checkbox is there for keyboards and
      screen readers, the span is what you see */
@@ -132,7 +175,8 @@
     border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); font-size: .9rem; color: var(--ink-soft);
   }
 
-  /* ---- castle areas ---- */
+  /* ---- areas between the levels ---- */
+  .lh-region{ font-family: var(--font-serif); font-weight: 600; font-size: 1.45rem; margin: 6px 0 0; }
   .lh-areas{ display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; align-items: start; }
   .lh-area{ padding: 16px 18px 16px; display: flex; flex-direction: column; gap: 8px; }
   .lh-area-head{ display: flex; align-items: baseline; gap: 10px; }
@@ -211,10 +255,12 @@
     .lh-sep{ display: none; }
     .lh-trophy{ grid-template-columns: auto minmax(0,1fr); }
     .lh-track{ grid-row: auto; grid-column: 2; align-items: flex-start; }
+    .lh-char{ grid-template-columns: minmax(0,1fr); }
+    .lh-char-ticks{ grid-row: auto; grid-column: 1; margin-top: 4px; }
   }
   @media (prefers-reduced-motion: reduce){ .lh *{ transition: none !important; } }
   @media print{
-    .lh-bar, .lh-reset{ display: none; }
+    .lh-bar, .lh-games, .lh-reset, .lh-search{ display: none; }
   }
 </style>
 </head>
@@ -227,20 +273,38 @@
   </div>
 
   <div class="lh">
-    <p class="lh-intro">Years 1&ndash;4, all the way to 100%: every story level and what's hidden in it, the castle in between, the shop, Gringotts and the trophies. Ticks save for both of us.</p>
+    <p class="lh-intro">Both games, all the way to 100%: every story level and what's hidden in it, everything between the levels, the shops and the trophies. Ticks save for both of us.</p>
+
+    <div class="lh-games" id="games" role="group" aria-label="Which game"></div>
 
     <div class="lh-glance" id="glance"></div>
 
     <section class="pp-panel lh-next" id="next"></section>
 
-    <div class="lh-bar" role="tablist" aria-label="Sections">
+    <div class="lh-bar" aria-label="Sections">
       <button class="pp-pill" type="button" data-tab="story"    aria-pressed="true">Story levels</button>
       <button class="pp-pill" type="button" data-tab="hogwarts" aria-pressed="false">Hogwarts</button>
-      <button class="pp-pill" type="button" data-tab="extras"   aria-pressed="false">Diagon Alley &amp; extras</button>
+      <button class="pp-pill" type="button" data-tab="extras"   aria-pressed="false">Extras</button>
+      <button class="pp-pill" type="button" data-tab="characters" aria-pressed="false">Characters</button>
       <button class="pp-pill" type="button" data-tab="trophies" aria-pressed="false">Trophies</button>
       <span class="lh-spacer"></span>
       <button class="pp-pill" type="button" id="hideDone" aria-pressed="false">Hide done</button>
       <span class="lh-sync" id="sync" data-state="idle">Connecting</span>
+    </div>
+
+    <div class="lh-bar">
+      <input class="lh-search" type="search" id="q" autocomplete="off" aria-label="Search this game"
+             placeholder="Find a character, place, level or trophy">
+    </div>
+
+    <div class="lh-bar" id="cview" hidden>
+      <button class="pp-pill" type="button" data-cview="all"  aria-pressed="true">Everyone</button>
+      <button class="pp-pill" type="button" data-cview="find" aria-pressed="false">Token to find</button>
+      <button class="pp-pill" type="button" data-cview="buy"  aria-pressed="false">Ready to buy</button>
+      <button class="pp-pill" type="button" data-cview="got"  aria-pressed="false">Got them</button>
+      <span class="lh-spacer"></span>
+      <button class="pp-pill" type="button" data-cgroup="place" aria-pressed="true">By place</button>
+      <button class="pp-pill" type="button" data-cgroup="shop"  aria-pressed="false">Shop order</button>
     </div>
 
     <div class="lh-bar" id="kinds" hidden>
@@ -252,7 +316,7 @@
 
     <div id="body" style="display:flex;flex-direction:column;gap:18px;"></div>
 
-    <p class="lh-foot">Built from <a href="https://www.ign.com/wikis/lego-harry-potter-years-1-4/Walkthrough" target="_blank" rel="noopener">IGN's guide</a> on 17 December 2026; each level links to its walkthrough there. Starting over? <button class="lh-reset" type="button" id="reset">Clear every tick</button>.</p>
+    <p class="lh-foot" id="foot"></p>
   </div>
 
   <footer class="pp-footer">
@@ -267,104 +331,157 @@
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
 <script src="/assets/pp-firebase.js"></script>
-<script src="lego-hp-data.js"></script>
+<script src="data-1-4.js"></script>
+<script src="data-5-7.js"></script>
 <script>
 "use strict";
 
-const DOC_PATH  = "sidequest/lego-hp";
-const CACHE_KEY = "pp_lego_hp";
 const FOLD_KEY  = "pp_lego_hp_folds";
 const VIEW_KEY  = "pp_lego_hp_view";
-const TABS      = ["story","hogwarts","extras","trophies"];
+const TABS      = ["story","hogwarts","extras","characters","trophies"];
 const KIND_LABEL = { student:"Student", gold:"Gold Brick", red:"Red Brick" };
+const HOUSES = [
+  { key:"cg", name:"Gryffindor", cls:"gry" },
+  { key:"ch", name:"Hufflepuff", cls:"huf" },
+  { key:"cr", name:"Ravenclaw",  cls:"rav" },
+  { key:"cs", name:"Slytherin",  cls:"sly" }
+];
+const GAMES = window.LEGO_GAMES;
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+const sum = (arr, f) => arr.reduce((n, x) => n + f(x), 0);
+
+/* ---------------- the picked game ---------------- */
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+let G, LEVELS, CASTLE, C_STU, C_GOLD, C_RED, EX_TICKS, TROPHIES, CHARS;
+function pick(id){
+  G = GAMES.find(g => g.id === id) || GAMES[0];
+  LEVELS   = G.years.flatMap(y => y.levels.map(l => Object.assign({ year:y.key }, l)));
+  CASTLE   = G.areas.flatMap(a => a.items);
+  C_STU    = CASTLE.filter(i => i.kind === "student");
+  C_GOLD   = CASTLE.filter(i => i.kind === "gold");
+  C_RED    = CASTLE.filter(i => i.kind === "red");
+  EX_TICKS = G.extras.flatMap(p => p.ticks || []);
+  TROPHIES = G.trophyGroups.flatMap(g => g.trophies);
+  CHARS    = (G.chars || []).map(([name, cost, where, page], n) => ({
+    id: slug(name), name, cost, where, page, n,
+    level: LEVELS.find(l => l.id === where) || null,
+    start: where === "start"
+  }));
+}
 
 let state = { done:{}, counts:{} };
-let docRef = null, saving = false, saveTimer = null;
-let tab = "story", kind = "all", hideDone = false;
+let tab = "story", kind = "all", hideDone = false, gameId = GAMES[0].id;
+let cview = "all", cgroup = "place", q = "";
 let folds = new Set();
 
 try{ folds = new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || "[]")); }catch(e){}
 try{
   const v = JSON.parse(localStorage.getItem(VIEW_KEY) || "null");
-  if(v){ hideDone = !!v.hideDone; if(KIND_LABEL[v.kind]) kind = v.kind; if(TABS.includes(v.tab)) tab = v.tab; }
+  if(v){
+    hideDone = !!v.hideDone;
+    if(KIND_LABEL[v.kind]) kind = v.kind;
+    if(TABS.includes(v.tab)) tab = v.tab;
+    if(GAMES.some(g => g.id === v.game)) gameId = v.game;
+    if(["all","find","buy","got"].includes(v.cview)) cview = v.cview;
+    if(["place","shop"].includes(v.cgroup)) cgroup = v.cgroup;
+  }
 }catch(e){}
-if(TABS.includes(location.hash.slice(1))) tab = location.hash.slice(1);
+/* the hash is "#tab" or "#game/tab", e.g. #5-7/trophies */
+function readHash(){
+  const parts = location.hash.slice(1).split("/");
+  const t = parts.pop();
+  if(TABS.includes(t)) tab = t;
+  if(parts.length && GAMES.some(g => g.id === parts[0])) gameId = parts[0];
+}
+readHash();
+pick(gameId);
 
 /* ---------------- the sums ---------------- */
 const on  = id => !!state.done[id];
-const cnt = id => Math.max(0, Math.min(COUNTERS.find(c => c.id === id).max, +state.counts[id] || 0));
-const sum = (arr, f) => arr.reduce((n, x) => n + f(x), 0);
+const counter = id => G.counters.find(c => c.id === id);
+const cnt = id => { const c = counter(id); return c ? Math.max(0, Math.min(c.max, +state.counts[id] || 0)) : 0; };
 
-const LEVELS  = YEARS.flatMap(y => y.levels.map(l => Object.assign({ year:y.n }, l)));
-const CASTLE  = AREAS.flatMap(a => a.items);
-const C_STU   = CASTLE.filter(i => i.kind === "student");
-const C_GOLD  = CASTLE.filter(i => i.kind === "gold");
-const C_RED   = CASTLE.filter(i => i.kind === "red");
-const TROPHIES = TROPHY_GROUPS.flatMap(g => g.trophies);
-const CASTLE_STUDENTS = 26;   // what the game counts; IGN lists 27 spots
-
-const crestsIn  = l => sum(HOUSES, h => on(`${l.id}:${h.key}`) ? 1 : 0);
+const crestsIn    = l => sum(HOUSES, h => on(`${l.id}:${h.key}`) ? 1 : 0);
+/* a character: its token found (found:id), then bought (got:id); the three
+   you start with only have "got" */
+const found       = c => on("found:" + c.id) || on("got:" + c.id);
+const got         = c => on("got:" + c.id);
+const charsIn     = l => CHARS.filter(c => c.level && c.level.id === l.id);
+/* a level's tokens are done when every one IGN places there is found; the
+   old single "All tokens" tick still counts if it was ticked */
+const tokDone     = l => on(`${l.id}:tok`) || (charsIn(l).length > 0 && charsIn(l).every(found));
 const levelBricks = l => (on(`${l.id}:story`) ? 1 : 0) + (on(`${l.id}:wiz`) ? 1 : 0) + (on(`${l.id}:stu`) ? 1 : 0) + (crestsIn(l) === 4 ? 1 : 0);
-const levelTicks  = l => (on(`${l.id}:story`) ? 1 : 0) + (on(`${l.id}:wiz`) ? 1 : 0) + (on(`${l.id}:stu`) ? 1 : 0) + (on(`${l.id}:tok`) ? 1 : 0) + crestsIn(l);
+const levelTicks  = l => (on(`${l.id}:story`) ? 1 : 0) + (on(`${l.id}:wiz`) ? 1 : 0) + (on(`${l.id}:stu`) ? 1 : 0) + (tokDone(l) ? 1 : 0) + crestsIn(l);
 const levelDone   = l => levelTicks(l) === 8;
-const yearLevels  = n => LEVELS.filter(l => l.year === n);
+const yearLevels  = key => LEVELS.filter(l => l.year === key);
 
 function totals(){
-  const castleStu = Math.min(CASTLE_STUDENTS, sum(C_STU, i => on(i.id) ? 1 : 0));
+  const castleStu = Math.min(G.castleStudents, sum(C_STU, i => on(i.id) ? 1 : 0));
+  const exReds = EX_TICKS.filter(t => t.kind === "red");
   const t = {
     story:    sum(LEVELS, l => on(`${l.id}:story`) ? 1 : 0),
     wizard:   sum(LEVELS, l => on(`${l.id}:wiz`) ? 1 : 0),
-    tokens:   sum(LEVELS, l => on(`${l.id}:tok`) ? 1 : 0),
+    tokens:   sum(LEVELS, l => tokDone(l) ? 1 : 0),
     crests:   sum(LEVELS, crestsIn),
     students: sum(LEVELS, l => on(`${l.id}:stu`) ? 1 : 0) + castleStu,
+    studentsMax: LEVELS.length + G.castleStudents,
     reds:     sum(C_RED, i => on(i.id) ? 1 : 0),
-    bought:   sum(C_RED, i => on("buy:" + i.id) ? 1 : 0) + sum(SHOP_REDS, r => on("buy:" + r.id) ? 1 : 0),
-    characters: cnt("characters"),
+    bought:   sum(C_RED, i => on("buy:" + i.id) ? 1 : 0) + sum(exReds, x => on(x.id) ? 1 : 0),
+    boughtMax: C_RED.length + exReds.length,
+    characters: sum(CHARS, c => got(c) ? 1 : 0),
+    charsFound: sum(CHARS, c => found(c) ? 1 : 0),
     trophies: sum(TROPHIES, x => on("t:" + x.id) ? 1 : 0)
   };
   t.gold = sum(LEVELS, levelBricks)
-         + sum(YEARS, y => on("yr:" + y.n) ? 1 : 0)
+         + (G.yearBricks ? sum(G.years, y => on("yr:" + y.key) ? 1 : 0) : 0)
          + castleStu
          + sum(C_GOLD, i => on(i.id) ? 1 : 0)
-         + cnt("lessons") + cnt("shopGold")
-         + sum(BONUS, b => on(b.id) ? 1 : 0)
-         + sum(DIAGON, d => on(d.id) ? 1 : 0);
+         + sum(EX_TICKS.filter(x => x.kind === "gold"), x => on(x.id) ? 1 : 0)
+         + sum(G.counters.filter(c => c.gold), c => cnt(c.id));
   /* a rough stand-in for the game's own percentage: every kind of thing
-     counts the same, so 167 characters don't drown out 24 levels */
-  const parts = [t.story/24, t.gold/200, t.students/50, t.crests/96, t.reds/C_RED.length,
-                 t.bought/(C_RED.length + SHOP_REDS.length), t.characters/167, t.tokens/24];
+     counts the same, so 200 characters don't drown out 24 levels */
+  const parts = [t.story / LEVELS.length, t.gold / 200, t.students / t.studentsMax, t.crests / (LEVELS.length * 4),
+                 t.reds / C_RED.length, t.bought / t.boughtMax, t.characters / CHARS.length, t.tokens / LEVELS.length];
   t.overall = Math.round(sum(parts, p => p) / parts.length * 100);
   return t;
 }
 
 /* how far along a trophy is: [have, need] */
 function track(key, t){
-  const m = key.match(/^(story|crest)(\d)$/);
-  if(m){
-    const ls = yearLevels(+m[2]);
-    return m[1] === "story" ? [sum(ls, l => on(`${l.id}:story`) ? 1 : 0), 6] : [sum(ls, crestsIn), 24];
-  }
-  switch(key){
-    case "story":    return [t.story, 24];
-    case "students": return [t.students, 50];
-    case "wizard":   return [t.wizard, 24];
+  const [kind, arg] = key.split(":");
+  switch(kind){
+    case "story":
+      if(arg){ const ls = yearLevels(arg); return [sum(ls, l => on(`${l.id}:story`) ? 1 : 0), ls.length]; }
+      return [t.story, LEVELS.length];
+    case "crest":    { const ls = yearLevels(arg); return [sum(ls, crestsIn), ls.length * 4]; }
+    case "level":    return [on(`${arg}:story`) ? 1 : 0, 1];
+    case "students": return [t.students, t.studentsMax];
+    case "wizard":   return [t.wizard, LEVELS.length];
     case "reds":     return [t.reds, C_RED.length];
     case "gold":     return [t.gold, 200];
     case "overall":  return [t.overall, 100];
+    case "half":     return [Math.min(t.overall, 50), 50];
+    case "lessons":  { const ls = EX_TICKS.filter(x => x.id.startsWith("lesson:")); return [sum(ls, x => on(x.id) ? 1 : 0), ls.length]; }
+    case "bonus":    return [on("bonus") ? 1 : 0, 1];
     case "trophies": return [sum(TROPHIES, x => !x.plat && on("t:" + x.id) ? 1 : 0), TROPHIES.length - 1];
   }
   return null;
 }
 
-/* ---------------- storage ---------------- */
+/* ---------------- storage ----------------
+   One Firestore document per game. Only the picked game's is listened to;
+   switching games swaps the listener. A save goes to the document of the
+   game it was made in, even if the game is switched before it's sent. */
+let fb = null, unsub = null, docRef = null;
+const saving = {}, timers = {};
 function setSync(st, text){ const el = $("sync"); el.textContent = text; el.setAttribute("data-state", st); }
-function writeCache(){ try{ localStorage.setItem(CACHE_KEY, JSON.stringify(state)); }catch(e){} }
+function writeCache(){ try{ localStorage.setItem(G.cache, JSON.stringify(state)); }catch(e){} }
 function loadCache(){
+  state = { done:{}, counts:{} };
   try{
-    const p = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+    const p = JSON.parse(localStorage.getItem(G.cache) || "null");
     if(p) state = { done: p.done || {}, counts: p.counts || {} };
   }catch(e){}
 }
@@ -372,26 +489,35 @@ function save(){
   writeCache();
   render();
   if(!docRef) return;
+  const ref = docRef, id = G.id, data = { done: state.done, counts: state.counts, updated: Date.now() };
   setSync("saving","Saving");
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    saving = true;
-    docRef.set({ done: state.done, counts: state.counts, updated: Date.now() })
-      .then(() => setSync("idle","Synced"))
-      .catch(e => { console.error(e); setSync("error","Couldn't save"); })
-      .finally(() => { saving = false; });
+  clearTimeout(timers[id]);
+  timers[id] = setTimeout(() => {
+    saving[id] = true;
+    ref.set(data)
+      .then(() => { if(G.id === id) setSync("idle","Synced"); })
+      .catch(e => { console.error(e); if(G.id === id) setSync("error","Couldn't save"); })
+      .finally(() => { saving[id] = false; });
   }, 500);
+}
+function connect(){
+  if(!fb) return;
+  if(unsub){ unsub(); unsub = null; }
+  const id = G.id;
+  docRef = fb.doc(G.doc);
+  setSync("idle","Connecting");
+  unsub = docRef.onSnapshot(snap => {
+    if(G.id !== id || saving[id]) return;
+    const d = snap.data();
+    if(d){ state = { done: d.done || {}, counts: d.counts || {} }; writeCache(); render(); }
+    setSync("idle","Synced");
+  }, err => { console.error(err); if(G.id === id) setSync("error","Offline — saved here"); });
 }
 function startFirebase(){
   try{
     firebase.initializeApp(window.PPFirebaseConfig);
-    docRef = firebase.firestore().doc(DOC_PATH);
-    docRef.onSnapshot(snap => {
-      if(saving) return;
-      const d = snap.data();
-      if(d){ state = { done: d.done || {}, counts: d.counts || {} }; writeCache(); render(); }
-      setSync("idle","Synced");
-    }, err => { console.error(err); setSync("error","Offline — saved here"); });
+    fb = firebase.firestore();
+    connect();
   }catch(err){
     console.error("Firestore unavailable, working from the local copy:", err);
     setSync("error","Offline");
@@ -407,60 +533,72 @@ const tickRow = (id, kindKey, html) =>
     <input type="checkbox" id="cb-${id}" data-tick="${id}"${on(id) ? " checked" : ""}>
     <label for="cb-${id}">${html}</label>
   </li>`;
+const ext = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
 
 /* ---------------- the top ---------------- */
 function renderTop(t){
+  $("games").innerHTML = GAMES.map(g =>
+    `<button class="pp-pill" type="button" data-game="${g.id}" aria-pressed="${g.id === G.id}">${esc(g.title)}</button>`).join("");
+
+  /* each tile opens the list it counts */
   const facts = [
-    ["Gold Bricks", t.gold, 200],
-    ["Students in Peril", t.students, 50],
-    ["House Crests", t.crests, 96],
-    ["Red Bricks found", t.reds, C_RED.length],
-    ["Characters", t.characters, 167],
-    ["Trophies", t.trophies, TROPHIES.length]
+    ["Gold Bricks", t.gold, 200, "hogwarts:gold"],
+    ["Students in Peril", t.students, t.studentsMax, "hogwarts:student"],
+    ["House Crests", t.crests, LEVELS.length * 4, "story"],
+    ["Red Bricks found", t.reds, C_RED.length, "hogwarts:red"],
+    ["Characters", t.characters, CHARS.length, "characters"],
+    ["Trophies", t.trophies, TROPHIES.length, "trophies"]
   ];
-  $("glance").innerHTML = facts.map(([label, have, need]) =>
-    `<div class="lh-fact"><span>${label}</span><b>${have}<small> / ${need}</small></b>${meter(have, need)}</div>`).join("");
+  $("glance").innerHTML = facts.map(([label, have, need, go]) =>
+    `<button class="lh-fact" type="button" data-go="${go}" title="Show them"><span>${label}</span><b>${have}<small> / ${need}</small></b>${meter(have, need)}</button>`).join("");
 
   const nextStory = LEVELS.find(l => !on(`${l.id}:story`));
   const nextFree  = LEVELS.find(l => on(`${l.id}:story`) && !levelDone(l));
+  const yearOf = l => G.years.find(y => y.key === l.year).title;
   let html;
   if(nextStory){
     html = `<span class="lh-next-kick">Next story level</span><b>${esc(nextStory.name)}</b>
-      <span>Year ${nextStory.year} &middot; <a href="${IGN}${nextStory.slug}" target="_blank" rel="noopener">walkthrough</a>${nextFree ? ` &middot; Free Play waiting: ${esc(nextFree.name)}` : ""}</span>`;
+      <span>${yearOf(nextStory)} &middot; ${ext(G.levelLinks(nextStory)[0][1], "walkthrough")}${nextFree ? ` &middot; Free Play waiting: ${esc(nextFree.name)}` : ""}</span>`;
   }else if(nextFree){
+    const [label, href] = G.levelLinks(nextFree)[1];
     html = `<span class="lh-next-kick">Free Play next</span><b>${esc(nextFree.name)}</b>
-      <span>still to find: ${missing(nextFree).join(", ")} &middot; <a href="${IGN}${part2(nextFree)}" target="_blank" rel="noopener">collectibles</a></span>`;
+      <span>still to find: ${missing(nextFree).join(", ")} &middot; ${ext(href, label.toLowerCase())}</span>`;
   }else{
     const left = CASTLE.filter(i => !on(i.id)).length;
-    html = `<span class="lh-next-kick">Every level is done</span><b>${left ? `${left} left in the castle` : "The castle is cleared too"}</b>
-      <span>about ${t.overall}% of the way to 100%</span>`;
+    const toFind = CHARS.length - t.charsFound, toBuy = t.charsFound - t.characters;
+    html = `<span class="lh-next-kick">Every level is done</span><b>${left ? `${left} left in ${G.tabs.hogwarts}` : `${G.tabs.hogwarts} is cleared too`}</b>
+      <span>${toFind ? `${toFind} character tokens to find` : "every token found"}${toBuy ? ` &middot; ${toBuy} characters to buy` : ""} &middot; about ${t.overall}% of the way to 100%</span>`;
   }
   $("next").innerHTML = html;
+
+  $("foot").innerHTML = `Built from ${ext(G.guide, "IGN's guide")} on ${G.checked}; each level links to its walkthrough there.
+    Starting ${esc(G.title)} over? <button class="lh-reset" type="button" id="reset">Clear every tick</button>.`;
 }
-const part2 = l => l.part2 || `${l.slug}_-_Part_2`;
 function missing(l){
   const out = [];
   const crests = HOUSES.filter(h => !on(`${l.id}:${h.key}`)).map(h => h.name);
   if(crests.length) out.push(crests.length === 4 ? "all four crests" : crests.join(" & ") + " crest");
   if(!on(`${l.id}:stu`)) out.push("the student");
-  if(!on(`${l.id}:tok`)) out.push("character tokens");
+  if(!tokDone(l)){
+    const left = charsIn(l).filter(c => !found(c)).map(c => c.name);
+    out.push(left.length ? (left.length > 3 ? `${left.length} tokens` : left.join(", ") + (left.length > 1 ? " tokens" : " token")) : "character tokens");
+  }
   if(!on(`${l.id}:wiz`)) out.push("True Wizard");
   return out;
 }
 
 /* ---------------- Story levels ---------------- */
-function levelHTML(l, i){
-  const bricks = levelBricks(l);
+function levelHTML(l, i, yearLabel){
   const freePlay = on(`${l.id}:story`) && !levelDone(l);
-  const houses = HOUSES.map(h => chip(`${l.id}:${h.key}`, h.name[0],
-    `house ${h.key === "cg" ? "gry" : h.key === "ch" ? "huf" : h.key === "cr" ? "rav" : "sly"}`, `${h.name} crest piece`)).join("");
+  const houses = HOUSES.map(h => chip(`${l.id}:${h.key}`, h.name[0], `house ${h.cls}`, `${h.name} crest`)).join("");
+  const links = G.levelLinks(l).map(([text, href]) => ext(href, text)).join(" &middot; ");
   return `<li class="lh-level${levelDone(l) ? " done" : ""}">
     <div class="lh-level-head">
-      <span class="lh-level-num">Level ${i + 1}</span>
+      <span class="lh-level-num">${yearLabel ? esc(yearLabel) + " &middot; " : ""}Level ${i + 1}</span>
       <h4>${esc(l.name)}</h4>
-      <span class="lh-bricks" title="Gold Bricks from this level">${bricks} / 4 bricks</span>
+      <span class="lh-bricks" title="Gold Bricks from this level">${levelBricks(l)} / 4 bricks</span>
       ${freePlay ? `<span class="lh-flag">Free Play</span>` : ""}
-      <span class="lh-links"><a href="${IGN}${l.slug}" target="_blank" rel="noopener">Walkthrough</a> &middot; <a href="${IGN}${part2(l)}" target="_blank" rel="noopener">Collectibles</a></span>
+      <span class="lh-links">${links}</span>
     </div>
     <div class="lh-ticks">
       ${chip(`${l.id}:story`, "Story done")}
@@ -468,25 +606,27 @@ function levelHTML(l, i){
       <span class="lh-crest-label">Crest</span>${houses}
       <span class="lh-sep"></span>
       ${chip(`${l.id}:stu`, "Student")}
-      ${chip(`${l.id}:tok`, "All tokens")}
+      ${charsIn(l).length ? "" : chip(`${l.id}:tok`, "All tokens")}
       ${chip(`${l.id}:wiz`, "True Wizard")}
     </div>
+    ${charsIn(l).length ? `<div class="lh-tokens"><span class="lh-crest-label">Tokens</span>${charsIn(l).map(c => chip("found:" + c.id, esc(c.name), "tok", `${c.name} token found`)).join("")}</div>` : ""}
+    ${l.stu && !on(`${l.id}:stu`) ? `<p class="lh-hint"><b>Student</b>${esc(l.stu)}</p>` : ""}
   </li>`;
 }
 function renderStory(){
-  return `<p class="lh-sub" style="text-align:center">Play each level once for the story, then again in Free Play with other characters for the crest pieces, the student and the tokens. Four Gold Bricks a level: the story, True Wizard, the student and the full crest.</p>` + YEARS.map(y => {
-    const ls = yearLevels(y.n);
+  return `<p class="lh-sub" style="text-align:center">${esc(G.freePlay)}</p>` + G.years.map(y => {
+    const ls = yearLevels(y.key);
     const finished = sum(ls, l => on(`${l.id}:story`) ? 1 : 0);
     const bricks = sum(ls, levelBricks);
     const rows = ls.map((l, i) => [l, i]).filter(([l]) => !(hideDone && levelDone(l)));
-    const yr = "yr:" + y.n;
-    const yearBrick = (hideDone && on(yr)) ? "" :
+    const yr = "yr:" + y.key, fold = G.id + ":" + y.key;
+    const yearBrick = (!G.yearBricks || (hideDone && on(yr))) ? "" :
       `<div class="lh-yearbrick">${chip(yr, "Leaky Cauldron brick")}<span>Build it in the basement once all 24 of this Year's level bricks are in (${bricks} / 24).</span></div>`;
-    return `<details class="pp-panel lh-year" data-fold="year${y.n}"${folds.has("year" + y.n) ? "" : " open"}>
+    return `<details class="pp-panel lh-year" data-fold="${fold}"${folds.has(fold) ? "" : " open"}>
       <summary>
         <h3>${y.title}</h3>
-        <span class="lh-count">${finished} of 6 &middot; ${bricks} / 24 bricks</span>
-        ${meter(sum(ls, levelTicks), 48)}
+        <span class="lh-count">${finished} of ${ls.length} &middot; ${bricks} / ${ls.length * 4} bricks</span>
+        ${meter(sum(ls, levelTicks), ls.length * 8)}
       </summary>
       <div class="lh-year-in">
         <p class="lh-blurb">${esc(y.blurb)}</p>
@@ -497,7 +637,7 @@ function renderStory(){
   }).join("");
 }
 
-/* ---------------- Hogwarts ---------------- */
+/* ---------------- between the levels ---------------- */
 function itemHTML(i){
   if(i.kind !== "red"){
     return tickRow(i.id, i.kind, `<span class="lh-kind">${KIND_LABEL[i.kind]}</span>${esc(i.text)}`);
@@ -505,31 +645,33 @@ function itemHTML(i){
   const buy = "buy:" + i.id;
   return `<li class="lh-item${on(i.id) ? " done" : ""}" data-k="red">
     <input type="checkbox" id="cb-${i.id}" data-tick="${i.id}"${on(i.id) ? " checked" : ""}>
-    <label for="cb-${i.id}"><span class="lh-kind">Red Brick</span><b>${esc(i.name)}</b> <span class="lh-cost">${i.cost} studs</span><br>${esc(i.text)}</label>
+    <label for="cb-${i.id}"><span class="lh-kind">Red Brick</span><b>${esc(i.name)}</b>${i.cost ? ` <span class="lh-cost">${i.cost} studs</span>` : ""}<br>${esc(i.text)}</label>
     <span class="lh-bought"><input type="checkbox" id="cb-${buy}" data-tick="${buy}"${on(buy) ? " checked" : ""}><label for="cb-${buy}">Bought in the shop</label></span>
   </li>`;
 }
 const itemFinished = i => i.kind === "red" ? on(i.id) && on("buy:" + i.id) : on(i.id);
 function renderHogwarts(){
-  const cards = AREAS.map(a => {
+  /* areas grouped under their region headings, if the game has any */
+  const groups = [];
+  G.areas.forEach(a => {
+    if(!groups.length || (a.region && a.region !== groups[groups.length - 1].region)) groups.push({ region: a.region || "", cards: [] });
     const mine = a.items.filter(i => kind === "all" || i.kind === kind);
-    if(!mine.length) return "";
     const shown = mine.filter(i => !(hideDone && itemFinished(i)));
-    if(!shown.length) return "";
+    if(!shown.length) return;
     const have = sum(mine, i => on(i.id) ? 1 : 0);
-    return `<section class="pp-panel lh-area">
+    groups[groups.length - 1].cards.push(`<section class="pp-panel lh-area">
       <div class="lh-area-head"><h3>${esc(a.name)}</h3><span class="lh-count">${have} / ${mine.length}</span></div>
       ${a.note ? `<p class="lh-area-note">${esc(a.note)}</p>` : ""}
       <ul class="lh-items">${shown.map(itemHTML).join("")}</ul>
-    </section>`;
-  }).join("");
-  const stu = sum(C_STU, i => on(i.id) ? 1 : 0);
-  return `<p class="lh-sub" style="text-align:center">Everything hidden around the castle, area by area. Red Bricks go to the nearest owl, then get bought in Diagon Alley.
-    IGN lists ${C_STU.length} spots for the ${CASTLE_STUDENTS} castle students (${stu} ticked), so one is probably a repeat.</p>
-    ${cards ? `<div class="lh-areas">${cards}</div>` : `<p class="lh-none" style="text-align:center">Nothing left of that kind in the castle.</p>`}`;
+    </section>`);
+  });
+  const body = groups.filter(g => g.cards.length).map(g =>
+    `${g.region ? `<h3 class="lh-region">${esc(g.region)}</h3>` : ""}<div class="lh-areas">${g.cards.join("")}</div>`).join("");
+  return `<p class="lh-sub" style="text-align:center">${esc(G.castleIntro)}</p>
+    ${body || `<p class="lh-none" style="text-align:center">Nothing left of that kind.</p>`}`;
 }
 
-/* ---------------- Diagon Alley & extras ---------------- */
+/* ---------------- extras ---------------- */
 function counterHTML(c){
   return `<div class="lh-counter">
     <b>${esc(c.label)}</b>
@@ -542,71 +684,178 @@ function counterHTML(c){
     <small>${esc(c.note)}</small>
   </div>`;
 }
+function extraTickHTML(x, plain){
+  if(x.kind === "red"){
+    return tickRow(x.id, "red", `<span class="lh-kind">Red Brick</span><b>${esc(x.name)}</b>${x.cost ? ` <span class="lh-cost">${x.cost} studs</span>` : ""}`);
+  }
+  const lead = x.name ? `<b>${esc(x.name)}</b> ` : plain ? "" : `<span class="lh-kind">${KIND_LABEL[x.kind]}</span>`;
+  return tickRow(x.id, x.kind, lead + esc(x.text));
+}
 function renderExtras(){
-  const keep = id => !(hideDone && on(id));
-  const diagon = DIAGON.filter(d => keep(d.id)).map(d => tickRow(d.id, "gold", `<span class="lh-kind">Gold Brick</span>${esc(d.text)}`)).join("");
-  const reds = SHOP_REDS.filter(r => keep("buy:" + r.id)).map(r => tickRow("buy:" + r.id, "red",
-    `<span class="lh-kind">Red Brick</span><b>${esc(r.name)}</b> <span class="lh-cost">${r.cost} studs</span>`)).join("");
-  const bonus = BONUS.filter(b => keep(b.id)).map(b => tickRow(b.id, "gold",
-    `<b>Bonus level ${BONUS.indexOf(b) + 1}.</b> ${esc(b.text)}`)).join("");
-  const bonusDone = sum(BONUS, b => on(b.id) ? 1 : 0);
-  return `<div class="lh-panels">
-    <section class="pp-panel">
-      <h2 class="pp-panel-title">The shop</h2>
-      <p class="lh-sub">Wiseacre's in Diagon Alley: where tokens become characters and found Red Bricks become extras.</p>
-      ${COUNTERS.filter(c => c.id !== "lessons").map(counterHTML).join("")}
-      <p class="lh-sub">Red Bricks on sale from the start:</p>
-      ${reds ? `<ul class="lh-items">${reds}</ul>` : `<p class="lh-none">All four bought.</p>`}
-    </section>
-    <section class="pp-panel">
-      <h2 class="pp-panel-title">Hidden in the alleys</h2>
-      ${diagon ? `<ul class="lh-items">${diagon}</ul>` : `<p class="lh-none">Both found.</p>`}
-      ${counterHTML(COUNTERS.find(c => c.id === "lessons"))}
-    </section>
-    <section class="pp-panel" style="grid-column:1/-1">
-      <h2 class="pp-panel-title">Gringotts bonus levels &middot; ${bonusDone} / ${BONUS.length}</h2>
-      <p class="lh-sub">In the Gringotts vault. Each costs 5 Gold Bricks to open and gives one back when it's done.</p>
-      ${bonus ? `<ul class="lh-items">${bonus}</ul>` : `<p class="lh-none">All ten done.</p>`}
-    </section>
-  </div>`;
+  return `<div class="lh-panels">${G.extras.map(p => {
+    const ticks = p.ticks || [];
+    const rows = ticks.filter(x => !(hideDone && on(x.id))).map(x => extraTickHTML(x, p.plain)).join("");
+    const counters = (p.counters || []).map(id => counterHTML(counter(id))).join("");
+    const done = sum(ticks, x => on(x.id) ? 1 : 0);
+    return `<section class="pp-panel"${p.wide ? ` style="grid-column:1/-1"` : ""}>
+      <h2 class="pp-panel-title">${esc(p.title)}${p.count ? ` &middot; ${done} / ${ticks.length}` : ""}</h2>
+      ${p.text ? `<p class="lh-sub">${esc(p.text)}</p>` : ""}
+      ${p.countersLast ? "" : counters}
+      ${ticks.length && p.ticksIntro ? `<p class="lh-sub">${esc(p.ticksIntro)}</p>` : ""}
+      ${ticks.length ? (rows ? `<ul class="lh-items">${rows}</ul>` : `<p class="lh-none">${esc(p.done || "All done.")}</p>`) : ""}
+      ${p.countersLast ? counters : ""}
+    </section>`;
+  }).join("")}</div>`;
+}
+
+/* ---------------- Characters ---------------- */
+const studs = n => n ? n.toLocaleString("en-GB") + " studs" : "";
+/* where a token is, in words; inside a group the group's name is left off */
+function whereHTML(c, grouped){
+  if(c.start) return grouped ? "" : "You start with them";
+  if(c.level){
+    const y = G.years.find(y => y.key === c.level.year);
+    return grouped ? "" : `Story: ${ext(G.levelLinks(c.level)[0][1], esc(c.level.name))} <span>(${esc(y.title)})</span>`;
+  }
+  return grouped ? esc(c.where.split(/:\s(.+)/)[1] || "") : esc(c.where);
+}
+function charHTML(c, grouped){
+  const where = whereHTML(c, grouped);
+  const how = ext(G.charLink(c), "how to get them");
+  const ticks = c.start
+    ? chip("got:" + c.id, "Have them", "", `${c.name}: have them`)
+    : chip("found:" + c.id, "Token", "", `${c.name}: token found`) + chip("got:" + c.id, "Bought", "", `${c.name}: bought`);
+  return `<li class="lh-char${got(c) ? " done" : ""}">
+    <div><b>${esc(c.name)}</b>${c.cost ? ` <span class="lh-cost">${studs(c.cost)}</span>` : ""}</div>
+    <div class="lh-char-ticks">${ticks}</div>
+    <div class="lh-char-where">${where ? where + " &middot; " : ""}${how}</div>
+  </li>`;
+}
+const charWanted = c => cview === "find" ? !found(c) : cview === "buy" ? found(c) && !got(c) : cview === "got" ? got(c) : true;
+function placeOf(c){
+  if(c.start) return "From the start";
+  if(c.level) return null;
+  return c.where.split(":")[0];
+}
+function renderCharacters(t){
+  const toFind = CHARS.filter(c => !found(c)), toBuy = CHARS.filter(c => found(c) && !got(c));
+  const shown = CHARS.filter(c => charWanted(c) && !(hideDone && got(c)));
+  const head = `<section class="pp-panel" style="display:flex;flex-direction:column;gap:6px">
+    <p class="lh-sub">${esc(G.charIntro)}</p>
+    <p class="lh-sub"><b>${t.charsFound} / ${CHARS.length}</b> tokens found &middot; <b>${t.characters}</b> bought
+      ${toBuy.length ? ` &middot; ${toBuy.length} ready to buy for ${studs(sum(toBuy, c => c.cost))}` : ""}</p>
+  </section>`;
+  if(!shown.length) return head + `<p class="lh-none" style="text-align:center">Nobody left in this list.</p>`;
+  if(cgroup === "shop") return head + `<ul class="lh-chars">${shown.map(c => charHTML(c, false)).join("")}</ul>`;
+
+  /* by place: the story levels in order, then everywhere else A to Z */
+  const blocks = [];
+  const start = shown.filter(c => c.start);
+  if(start.length) blocks.push(["From the start", start]);
+  G.years.forEach(y => yearLevels(y.key).forEach(l => {
+    const cs = shown.filter(c => c.level && c.level.id === l.id);
+    if(cs.length) blocks.push([`${l.name}`, cs, `${y.title} &middot; story level`, l]);
+  }));
+  const places = {};
+  shown.filter(c => !c.start && !c.level).forEach(c => (places[placeOf(c)] = places[placeOf(c)] || []).push(c));
+  Object.keys(places).sort((a, b) => a.localeCompare(b)).forEach(p => blocks.push([p, places[p]]));
+  return head + blocks.map(([title, cs, sub, l]) => {
+    const all = l ? charsIn(l) : CHARS.filter(c => placeOf(c) === title);
+    return `<h3 class="lh-place">${esc(title)}<span class="lh-count">${sum(all, c => got(c) ? 1 : 0)} / ${all.length}${sub ? ` &middot; ${sub}` : ""}</span></h3>
+      <ul class="lh-chars">${cs.map(c => charHTML(c, true)).join("")}</ul>`;
+  }).join("");
 }
 
 /* ---------------- Trophies ---------------- */
+function trophyHTML(x, t){
+  const id = "t:" + x.id, tr = x.track ? track(x.track, t) : null;
+  const ready = tr && tr[0] >= tr[1] && !on(id);
+  const label = !tr ? "" : x.track === "overall" ? `about ${tr[0]}%` : x.track === "half" ? `about ${Math.min(t.overall, 100)}%`
+              : tr[1] === 1 ? (tr[0] ? "Level done" : "Not yet") : `${tr[0]} / ${tr[1]}`;
+  const trackHTML = tr ? `<div class="lh-track">${ready ? `<span class="lh-ready">Should be yours</span>` : ""}
+      <span>${label}</span>${meter(tr[0], tr[1])}</div>` : "";
+  return `<li class="lh-trophy${on(id) ? " done" : ""}${x.plat ? " plat" : ""}">
+    <input type="checkbox" data-tick="${id}"${on(id) ? " checked" : ""} aria-label="${esc(x.name)}">
+    <h4>${esc(x.name)}</h4>${trackHTML}<p>${esc(x.text)}</p>
+  </li>`;
+}
 function renderTrophies(t){
-  return TROPHY_GROUPS.map(g => {
-    const rows = g.trophies.filter(x => !(hideDone && on("t:" + x.id))).map(x => {
-      const id = "t:" + x.id, tr = x.track ? track(x.track, t) : null;
-      const ready = tr && tr[0] >= tr[1] && !on(id);
-      const trackHTML = tr ? `<div class="lh-track">${ready ? `<span class="lh-ready">Should be yours</span>` : ""}
-          <span>${x.track === "overall" ? `about ${tr[0]}%` : `${tr[0]} / ${tr[1]}`}</span>${meter(tr[0], tr[1])}</div>` : "";
-      return `<li class="lh-trophy${on(id) ? " done" : ""}${x.plat ? " plat" : ""}">
-        <input type="checkbox" data-tick="${id}"${on(id) ? " checked" : ""} aria-label="${esc(x.name)}">
-        <h4>${esc(x.name)}</h4>${trackHTML}<p>${esc(x.text)}</p>
-      </li>`;
-    }).join("");
+  return G.trophyGroups.map(g => {
+    const rows = g.trophies.filter(x => !(hideDone && on("t:" + x.id))).map(x => trophyHTML(x, t)).join("");
     const have = sum(g.trophies, x => on("t:" + x.id) ? 1 : 0);
     return `<section class="pp-panel" style="display:flex;flex-direction:column;gap:12px">
       <div class="lh-group-head"><h3>${g.title}</h3><span class="lh-count">${have} / ${g.trophies.length}</span></div>
       <p class="lh-sub">${g.note}</p>
       ${rows ? `<ul class="lh-trophies">${rows}</ul>` : `<p class="lh-none">All of these are ours.</p>`}
     </section>`;
-  }).join("") + `<p class="lh-sub" style="text-align:center">IGN's list is the PS3 / Xbox 360 one. Tick a trophy when it pops; the counts beside them come from the ticks on the other tabs.</p>`;
+  }).join("") + `<p class="lh-sub" style="text-align:center">${esc(G.trophyNote)} Tick a trophy when it pops; the counts beside them come from the ticks on the other tabs.</p>`;
+}
+
+/* ---------------- search ----------------
+   Everything in the picked game whose name or text has the words in it,
+   ticks and all. Ignores Hide done: if you looked for it, it's shown. */
+function renderSearch(t){
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const hit = (...xs) => { const s = xs.filter(Boolean).join(" ").toLowerCase(); return words.every(w => s.includes(w)); };
+  const parts = [];
+  const section = (title, n, html) => parts.push(`<section class="pp-panel" style="display:flex;flex-direction:column;gap:10px">
+    <div class="lh-group-head"><h3>${title}</h3><span class="lh-count">${n}</span></div>${html}</section>`);
+
+  const levels = LEVELS.filter(l => hit(l.name, l.stu, ...charsIn(l).map(c => c.name)));
+  if(levels.length) section("Story levels", levels.length, `<ol class="lh-levels">${levels.map(l =>
+    levelHTML(l, yearLevels(l.year).indexOf(l), G.years.find(y => y.key === l.year).title)).join("")}</ol>`);
+
+  let region = "", items = 0;
+  const cards = G.areas.map(a => {
+    region = a.region || region;
+    const mine = hit(a.name) || hit(region) ? a.items : a.items.filter(i => hit(i.name, i.text, KIND_LABEL[i.kind]));
+    items += mine.length;
+    return mine.length ? `<section class="pp-panel lh-area">
+      <div class="lh-area-head"><h3>${esc(a.name)}</h3><span class="lh-count">${sum(mine, i => on(i.id) ? 1 : 0)} / ${mine.length}</span></div>
+      <ul class="lh-items">${mine.map(itemHTML).join("")}</ul></section>` : "";
+  }).join("");
+  if(items) section(esc(G.tabs.hogwarts), items, `<div class="lh-areas">${cards}</div>`);
+
+  const exRows = G.extras.flatMap(p => (p.ticks || []).filter(x => hit(p.title, x.name, x.text)).map(x => extraTickHTML(x, p.plain)));
+  const exCounters = G.counters.filter(c => hit(c.label, c.note)).map(counterHTML);
+  if(exRows.length || exCounters.length) section(esc(G.tabs.extras), exRows.length + exCounters.length,
+    exCounters.join("") + (exRows.length ? `<ul class="lh-items">${exRows.join("")}</ul>` : ""));
+
+  const chars = CHARS.filter(c => hit(c.name, c.start ? "start" : c.level ? c.level.name : c.where));
+  if(chars.length) section("Characters", chars.length, `<ul class="lh-chars">${chars.map(c => charHTML(c, false)).join("")}</ul>`);
+
+  const trophies = TROPHIES.filter(x => hit(x.name, x.text));
+  if(trophies.length) section("Trophies", trophies.length, `<ul class="lh-trophies">${trophies.map(x => trophyHTML(x, t)).join("")}</ul>`);
+
+  const n = levels.length + items + exRows.length + exCounters.length + chars.length + trophies.length;
+  return `<div class="lh-results-head"><p class="lh-sub">${n ? `${n} found` : "Nothing found"} for &ldquo;${esc(q.trim())}&rdquo; in ${esc(G.title)}</p>
+    <button class="lh-reset" type="button" id="clearQ">Clear the search</button></div>` + parts.join("");
 }
 
 /* ---------------- render ---------------- */
+const searching = () => q.trim().length >= 2;
 function render(){
-  /* keep focus and scroll steady across a redraw */
+  /* keep focus steady across a redraw */
   const focusId = document.activeElement && (document.activeElement.dataset.tick || document.activeElement.dataset.count);
   const t = totals();
   renderTop(t);
   $("body").innerHTML =
-    tab === "story"    ? renderStory() :
-    tab === "hogwarts" ? renderHogwarts() :
-    tab === "extras"   ? renderExtras() : renderTrophies(t);
-  document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tab === tab)));
-  document.querySelectorAll("[data-kind]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.kind === kind)));
-  $("kinds").hidden = tab !== "hogwarts";
+    searching()          ? renderSearch(t) :
+    tab === "story"      ? renderStory() :
+    tab === "hogwarts"   ? renderHogwarts() :
+    tab === "extras"     ? renderExtras() :
+    tab === "characters" ? renderCharacters(t) : renderTrophies(t);
+  document.querySelectorAll("[data-tab]").forEach(b => {
+    b.setAttribute("aria-pressed", String(!searching() && b.dataset.tab === tab));
+    if(G.tabs[b.dataset.tab]) b.textContent = G.tabs[b.dataset.tab];
+  });
+  document.querySelectorAll("#kinds [data-kind]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.kind === kind)));
+  document.querySelectorAll("#cview [data-cview]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.cview === cview)));
+  document.querySelectorAll("#cview [data-cgroup]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.cgroup === cgroup)));
+  $("kinds").hidden = searching() || tab !== "hogwarts";
+  $("cview").hidden = searching() || tab !== "characters";
   $("hideDone").setAttribute("aria-pressed", String(hideDone));
+  document.title = `LEGO Harry Potter · ${G.title}`;
   if(focusId){
     const el = document.querySelector(`[data-tick="${CSS.escape(focusId)}"],[data-count="${CSS.escape(focusId)}"]`);
     if(el) el.focus({ preventScroll:true });
@@ -617,7 +866,11 @@ function render(){
 $("body").addEventListener("change", e => {
   const cb = e.target.closest("[data-tick]");
   if(cb){
-    if(cb.checked) state.done[cb.dataset.tick] = true; else delete state.done[cb.dataset.tick];
+    const id = cb.dataset.tick;
+    if(cb.checked) state.done[id] = true; else delete state.done[id];
+    /* buying a character means you found the token; un-finding un-buys */
+    if(id.startsWith("got:") && cb.checked) state.done["found:" + id.slice(4)] = true;
+    if(id.startsWith("found:") && !cb.checked) delete state.done["got:" + id.slice(6)];
     save(); return;
   }
   const n = e.target.closest("[data-count]");
@@ -626,9 +879,10 @@ $("body").addEventListener("change", e => {
 $("body").addEventListener("click", e => {
   const b = e.target.closest("[data-bump]");
   if(b) setCount(b.dataset.bump, cnt(b.dataset.bump) + (+b.dataset.by));
+  if(e.target.closest("#clearQ")) clearSearch();
 });
 function setCount(id, n){
-  const c = COUNTERS.find(x => x.id === id);
+  const c = counter(id);
   n = Math.max(0, Math.min(c.max, Math.round(n) || 0));
   if(n) state.counts[id] = n; else delete state.counts[id];
   save();
@@ -641,21 +895,55 @@ $("body").addEventListener("toggle", e => {
   try{ localStorage.setItem(FOLD_KEY, JSON.stringify([...folds])); }catch(err){}
 }, true);
 
-function saveView(){ try{ localStorage.setItem(VIEW_KEY, JSON.stringify({ tab, kind, hideDone })); }catch(e){} }
-document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
-  tab = b.dataset.tab; history.replaceState(null, "", "#" + tab); saveView(); render();
+function saveView(){
+  history.replaceState(null, "", `#${G.id}/${tab}`);
+  try{ localStorage.setItem(VIEW_KEY, JSON.stringify({ game: G.id, tab, kind, hideDone, cview, cgroup })); }catch(e){}
+}
+function switchGame(id){
+  if(id === G.id) return;
+  gameId = id;
+  pick(id);
+  loadCache();
+  saveView();
+  render();
+  connect();
+}
+function clearSearch(){ q = ""; $("q").value = ""; render(); }
+function showTab(t, k){
+  tab = t;
+  if(k) kind = k;
+  q = ""; $("q").value = "";
+  saveView(); render();
+}
+$("games").addEventListener("click", e => {
+  const b = e.target.closest("[data-game]");
+  if(b) switchGame(b.dataset.game);
 });
-document.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => { kind = b.dataset.kind; saveView(); render(); });
-window.addEventListener("hashchange", () => {
-  const h = location.hash.slice(1);
-  if(TABS.includes(h) && h !== tab){ tab = h; saveView(); render(); }
+$("glance").addEventListener("click", e => {
+  const b = e.target.closest("[data-go]");
+  if(!b) return;
+  const [t, k] = b.dataset.go.split(":");
+  showTab(t, k || (t === "hogwarts" ? "all" : null));
+  document.querySelector(".lh-bar").scrollIntoView({ behavior: "smooth", block: "start" });
 });
-$("hideDone").onclick = () => { hideDone = !hideDone; saveView(); render(); };
-$("reset").onclick = () => {
-  if(!confirm("Clear every tick and count on this page, for both of us?")) return;
+$("foot").addEventListener("click", e => {
+  if(!e.target.closest("#reset")) return;
+  if(!confirm(`Clear every tick and count for ${G.title}, for both of us?`)) return;
   state = { done:{}, counts:{} };
   save();
-};
+});
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+document.querySelectorAll("#kinds [data-kind]").forEach(b => b.onclick = () => { kind = b.dataset.kind; saveView(); render(); });
+document.querySelectorAll("#cview [data-cview]").forEach(b => b.onclick = () => { cview = b.dataset.cview; saveView(); render(); });
+document.querySelectorAll("#cview [data-cgroup]").forEach(b => b.onclick = () => { cgroup = b.dataset.cgroup; saveView(); render(); });
+$("q").addEventListener("input", () => { q = $("q").value; render(); });
+$("q").addEventListener("keydown", e => { if(e.key === "Escape") clearSearch(); });
+window.addEventListener("hashchange", () => {
+  const before = G.id;
+  readHash();
+  if(gameId !== before){ switchGame(gameId); } else { render(); }
+});
+$("hideDone").onclick = () => { hideDone = !hideDone; saveView(); render(); };
 
 loadCache();
 render();
