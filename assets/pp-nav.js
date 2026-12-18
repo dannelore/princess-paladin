@@ -154,7 +154,10 @@ window.PPNav = (function(){
           note:'The backlog', pages:[
           { label:'Dreamlight Valley', href:'/side-quests/game-quest/ddv/', note:'Every DDV quest, the to-do list and what is still locked' },
           { label:'Quest Flow', href:'/side-quests/game-quest/ddv/flow.html', note:'A flowchart of every step to finish a DDV character or quest, in order' },
-          { label:'The Dark Urge Run', href:'/side-quests/game-quest/bg3/', note:"A Baldur's Gate 3 route as the Dark Urge, in under 60 hours" }
+          { label:'LEGO Harry Potter', href:'/side-quests/game-quest/lego-hp/', note:'Years 1–4 to 100%: every level, the castle, the shop and the trophies' },
+          /* Hidden for now (Danni, Dec 2026). The page is still there; uncomment
+             this and drop `hidden` on its hub card to bring it back.
+          { label:'The Dark Urge Run', href:'/side-quests/game-quest/bg3/', note:"A Baldur's Gate 3 route as the Dark Urge, in under 60 hours" }, */
         ]},
 
         /* Flight Rising is a Game Quest child, but gets a section of its own
