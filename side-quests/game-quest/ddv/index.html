@@ -120,7 +120,9 @@
   .dv-vchip[aria-pressed="true"]::before{ content: "\2713\00a0"; }
   .dv-vchip.rare{ border-style: dashed; border-color: var(--gold); }
   .dv-vchip.rare[aria-pressed="true"]{ border-style: solid; }
-  .dv-cr .rare-note{ font-size: .8rem; color: var(--gold-deep); margin: 0; line-height: 1.4; }
+  .dv-sched{ list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: .8rem; color: var(--ink-soft); line-height: 1.4; }
+  .dv-sched b{ font-weight: 500; color: var(--ink); }
+  .dv-sched li.rare, .dv-sched li.rare b{ color: var(--gold-deep); }
   .dv-nowgroups{ display: flex; flex-direction: column; gap: 10px; }
   .dv-nowgrp{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .dv-nowgrp>.dv-label{ margin-right: 4px; }
@@ -384,7 +386,7 @@
           <p class="dv-label">Critters befriended</p>
           <div class="dv-num" id="c-tot">0</div>
           <div class="dv-bar" id="c-bar"></div>
-          <p class="dv-hint">Tap a colour once you've befriended it. Dashed ones are rare or only turn up at certain times.</p>
+          <p class="dv-hint">Tap a colour once you've befriended it. Each card lists when every colour is out. Dashed ones are rare: one day a week, or they need the right weather or a quest.</p>
         </div>
         <div class="dv-regions" id="c-regions"></div>
       </section>
@@ -488,33 +490,37 @@
    document names live in ddv-data.js, shared with the Quest Flow page. */
 const MAX_LEVEL = 10;
 
-/* Tameable critters: { type, area, biome, food, feeds, variants: [{ name, rare, when }] }.
-   `when` is only on limited colours; renderNow() explains its fields.
+/* Tameable critters: { type, area, biome, food, feeds, variants: [{ name, s, at, w, q }] }.
+   s is the colour's weekly schedule from the wiki, Sunday to Saturday:
+   A all day, - not out, AM 12 AM-12 PM, PM 12 PM-12 AM, "15-20" hours,
+   "7-8+19-20" two windows; one token alone means every day. at is where it
+   turns up when that's narrower than the biome, w the weather it needs, q a
+   quest id that must be Done first.
    Variant ids are the slug of the name ("Black Squirrel" -> "black-squirrel"),
    which are the field names in ddv-critters, so never rename one. */
-const CRITTER_SOURCE = "Critter list from the Dreamlight Valley Wiki, checked Dec 13, 2026. Feedings are the usual minimum. Event and Premium Shop companions aren't included.";
+const CRITTER_SOURCE = "Critter list and schedules from the Dreamlight Valley Wiki, checked Dec 20, 2026. Times are your console's clock. Feedings are the usual minimum. Event and Premium Shop companions aren't included.";
 const CRITTERS = [
-  {"type":"Squirrel","area":"Base Game","biome":"Plaza","food":"Peanut (any foraged fruit also counts)","feeds":2,"variants":[{"name":"Black Squirrel","rare":""},{"name":"Classic Squirrel","rare":""},{"name":"Gray Squirrel","rare":""},{"name":"Red Squirrel","rare":""},{"name":"White Squirrel","rare":"Rare: Sundays only","when":{"d":[0]}}]},
-  {"type":"Rabbit","area":"Base Game","biome":"Peaceful Meadow","food":"Carrot (vegetables/grains also count)","feeds":2,"variants":[{"name":"Black Rabbit","rare":""},{"name":"Brown Rabbit","rare":""},{"name":"Calico Rabbit","rare":"Rare: Thursdays only","when":{"d":[4]}},{"name":"Classic Rabbit","rare":""},{"name":"White Rabbit","rare":""}]},
-  {"type":"Sea Turtle","area":"Base Game","biome":"Dazzle Beach","food":"Seaweed (any seafood also counts)","feeds":3,"variants":[{"name":"Black Sea Turtle","rare":"Rare: Mondays only","when":{"d":[1]}},{"name":"Brown Sea Turtle","rare":""},{"name":"Classic Sea Turtle","rare":""},{"name":"Purple Sea Turtle","rare":""},{"name":"White Sea Turtle","rare":""}]},
-  {"type":"Raccoon","area":"Base Game","biome":"Forest of Valor","food":"Blueberry (other berries also count)","feeds":3,"variants":[{"name":"Black Raccoon","rare":""},{"name":"Blue Raccoon","rare":"Rare: Wednesdays only","when":{"d":[3]}},{"name":"Classic Raccoon","rare":""},{"name":"Red Raccoon","rare":""},{"name":"White Raccoon","rare":""}]},
-  {"type":"Crocodile","area":"Base Game","biome":"Glade of Trust","food":"Lobster (Glade of Trust fish also count)","feeds":4,"variants":[{"name":"Blue Crocodile","rare":""},{"name":"Classic Crocodile","rare":""},{"name":"Golden Crocodile","rare":""},{"name":"Pink Crocodile","rare":"Rare: Saturdays only","when":{"d":[6]}},{"name":"Red Crocodile","rare":""},{"name":"White Crocodile","rare":"Rare: Sundays only","when":{"d":[0]}}]},
-  {"type":"Sunbird","area":"Base Game","biome":"Sunlit Plateau","food":"Flowers in its colours (Emerald: green/yellow; Golden: orange/yellow; Orchid: pink/purple; Red: blue/red; Turquoise: green/pink)","feeds":4,"variants":[{"name":"Emerald Sunbird","rare":""},{"name":"Golden Sunbird","rare":""},{"name":"Orchid Sunbird","rare":"Rare: Fridays only","when":{"d":[5]}},{"name":"Red Sunbird","rare":""},{"name":"Turquoise Sunbird","rare":""}]},
-  {"type":"Fox","area":"Base Game","biome":"Frosted Heights","food":"White Sturgeon (Frosted Heights fish also count)","feeds":5,"variants":[{"name":"Black Fox","rare":""},{"name":"Blue Fox","rare":""},{"name":"Classic Fox","rare":""},{"name":"Red Fox","rare":"Rare: Saturdays only","when":{"d":[6]}},{"name":"White Fox","rare":""}]},
-  {"type":"Raven","area":"Base Game","biome":"Forgotten Lands","food":"Any 5-star meal (3-4 star meals also count)","feeds":5,"variants":[{"name":"Blue Raven","rare":""},{"name":"Brown Raven","rare":"Rare: Tuesdays only","when":{"d":[2]}},{"name":"Classic Raven","rare":""},{"name":"Red Raven","rare":""},{"name":"White Raven","rare":""}]},
-  {"type":"Capybara","area":"A Rift in Time","biome":"Wild Tangle","food":"Cabbage","feeds":3,"variants":[{"name":"Black and White Capybara","rare":""},{"name":"Blue Striped Capybara","rare":""},{"name":"Classic Capybara","rare":""},{"name":"Gray Spotted Capybara","rare":""},{"name":"Red and White Striped Capybara","rare":"Rare: Saturdays only","when":{"d":[6]}},{"name":"Toon Capybara","rare":"Limited: only after Oswald's quest 'The Spark of Imagination' (needs 4 feeds)","when":{"q":"oswald--the-spark-of-imagination"}}]},
-  {"type":"Cobra","area":"A Rift in Time","biome":"Glittering Dunes","food":"Egg (dairy & oil ingredients also count)","feeds":3,"variants":[{"name":"Blue and Red Striped Cobra","rare":""},{"name":"Classic Cobra","rare":""},{"name":"Green and White Striped Cobra","rare":"Rare: Thursdays only","when":{"d":[4]}},{"name":"Pink Spotted Cobra","rare":""},{"name":"Toon Cobra","rare":"Limited: only after Oswald's quest 'The Spark of Imagination' (needs 4 feeds)","when":{"q":"oswald--the-spark-of-imagination"}},{"name":"Yellow and Purple Striped Cobra","rare":""}]},
-  {"type":"Monkey","area":"A Rift in Time","biome":"Ancient's Landing","food":"Any 5-star dessert (3-star+ meals also count)","feeds":null,"variants":[{"name":"Beige Monkey","rare":""},{"name":"Black and Brown Monkey","rare":""},{"name":"Black and Gray Monkey","rare":"Rare: Tuesdays only","when":{"d":[2]}},{"name":"Classic Monkey","rare":""},{"name":"Red and Beige Monkey","rare":""},{"name":"Toon Monkey","rare":"Limited: only after Oswald's quest 'The Spark of Imagination' (needs 4 feeds)","when":{"q":"oswald--the-spark-of-imagination"}}]},
-  {"type":"Baby Dragon","area":"Storybook Vale","biome":"Everafter","food":"Pure Ice or Magma (any gem also counts)","feeds":null,"variants":[{"name":"Blue Baby Dragon","rare":""},{"name":"Green Baby Dragon","rare":""},{"name":"Purple Baby Dragon","rare":""},{"name":"Red Baby Dragon","rare":""},{"name":"Teal Baby Dragon","rare":""}]},
-  {"type":"Pegasus","area":"Storybook Vale","biome":"Mythopia","food":"Any 4-star+ vegetable meal","feeds":null,"variants":[{"name":"Black Pegasus","rare":""},{"name":"Blue Pegasus","rare":""},{"name":"Peach Pegasus","rare":""},{"name":"Pink Pegasus","rare":""},{"name":"Yellow Pegasus","rare":"Limited: Tue-Sat, 6 PM-12 AM only","when":{"d":[2,3,4,5,6],"h":[[18,24]]}}]},
-  {"type":"Owl","area":"Storybook Vale","biome":"The Bind","food":"Barley (any grain also counts)","feeds":null,"variants":[{"name":"Brown Owl","rare":""},{"name":"Dark Owl","rare":"Limited: weekends only","when":{"d":[0,6]}},{"name":"White Owl","rare":"Limited: daily 3-8 PM only","when":{"h":[[15,20]]}},{"name":"Purple Owl","rare":"Limited: daily 12-9 AM only","when":{"h":[[0,9]]}}]},
-  {"type":"Goose","area":"Wishblossom Ranch","biome":"Wishing Alps","food":"Red Currants (other berries also count)","feeds":1,"variants":[{"name":"Black Goose","rare":""},{"name":"Blue Goose","rare":"Limited: daily 6-8 PM only","when":{"h":[[18,20]]}},{"name":"Golden Goose","rare":"Limited: daily 7-8 AM and 7-8 PM only","when":{"h":[[7,8],[19,20]]}},{"name":"Goose","rare":""},{"name":"True North Goose","rare":""}]},
-  {"type":"Skunk","area":"Wishblossom Ranch","biome":"Glamour Gulch","food":"Button Mushroom or Pincushion Peach","feeds":2,"variants":[{"name":"Brown Skunk","rare":""},{"name":"Patterned Skunk","rare":"Limited: only in heavy clouds or rain","when":{"w":"heavy clouds or rain"}},{"name":"Skunk","rare":""},{"name":"White Skunk","rare":""}]},
-  {"type":"Sweet Bee","area":"Wishblossom Ranch","biome":"Pixie Acres","food":"Honey Coral (any flower also counts)","feeds":3,"variants":[{"name":"Blue Sweet Bee","rare":"Limited: only in clear or lightly cloudy weather","when":{"w":"clear or lightly cloudy skies"}},{"name":"Pink Sweet Bee","rare":""},{"name":"Sweet Bee","rare":""},{"name":"White Sweet Bee","rare":"Limited: nights only, from 8 PM","when":{"h":[[20,24],[0,7]]}}]},
-  {"type":"Hedgehog","area":"Honeyglow Woods","biome":"Honeyglow Woods","food":"Pufflebud Pods or Golden Honey (any fruit also counts)","feeds":3,"variants":[{"name":"Classic Hedgehog","rare":""},{"name":"Green Hedgehog","rare":""},{"name":"Orange Hedgehog","rare":"Limited: Sun/Wed/Sat, 12 PM-12 AM only","when":{"d":[0,3,6],"h":[[12,24]]}},{"name":"Yellow Hedgehog","rare":""}]},
-  {"type":"Toucan","area":"The Keepsake Sea","biome":"Shipwreck Shores","food":"Lychee (any fruit also counts)","feeds":1,"variants":[{"name":"Cloud Toucan","rare":"Limited: daily 12 PM-12 AM only","when":{"h":[[12,24]]}},{"name":"Jungle Toucan","rare":"Limited: Sun/Wed/Sat, 12 PM-12 AM only","when":{"d":[0,3,6],"h":[[12,24]]}},{"name":"Sea Toucan","rare":"Limited: Sun/Wed/Sat, 12 AM-12 PM only","when":{"d":[0,3,6],"h":[[0,12]]}},{"name":"Shade Toucan","rare":""},{"name":"Sun Toucan","rare":"Limited: daily 12 AM-12 PM only","when":{"h":[[0,12]]}}]},
-  {"type":"Meringuin","area":"The Keepsake Sea","biome":"Candy Cove","food":"Candy Pebbles (any fish also counts)","feeds":2,"variants":[{"name":"Cherry Soda Meringuin","rare":"Limited: daily 12 AM-12 PM only","when":{"h":[[0,12]]}},{"name":"Frosted Blueberry Meringuin","rare":"Limited: Sun/Wed/Sat, 12 PM-12 AM only","when":{"d":[0,3,6],"h":[[12,24]]}},{"name":"Orange Cream Meringuin","rare":"Limited: Sun/Wed/Sat, 12 AM-12 PM only","when":{"d":[0,3,6],"h":[[0,12]]}},{"name":"Raspberry Sherbet Meringuin","rare":"Limited: daily 12 PM-12 AM only","when":{"h":[[12,24]]}},{"name":"Salted Licorice Meringuin","rare":""}]},
-  {"type":"Axolotl","area":"The Keepsake Sea","biome":"Kingdom of Oublié","food":"Pink Coral (any seafood also counts)","feeds":3,"variants":[{"name":"Amethyst Axolotl","rare":"Limited: daily 12 AM-12 PM only","when":{"h":[[0,12]]}},{"name":"Aquamarine Axolotl","rare":"Limited: Sun/Wed/Sat, 12 PM-12 AM only","when":{"d":[0,3,6],"h":[[12,24]]}},{"name":"Onyx Axolotl","rare":"Limited: Sun/Wed/Sat, 12 AM-12 PM only","when":{"d":[0,3,6],"h":[[0,12]]}},{"name":"Rose Quartz Axolotl","rare":""},{"name":"Tourmaline Axolotl","rare":"Limited: daily 12 PM-12 AM only","when":{"h":[[12,24]]}}]}
+  {"type":"Squirrel","area":"Base Game","biome":"Plaza","food":"Peanut (any foraged fruit also counts)","feeds":2,"variants":[{"name":"Black Squirrel","s":"AM - A - A A -"},{"name":"Classic Squirrel","s":"PM A - - A - A"},{"name":"Gray Squirrel","s":"PM - A A - - A"},{"name":"Red Squirrel","s":"AM A - A - A -"},{"name":"White Squirrel","s":"A - - - - - -"}]},
+  {"type":"Rabbit","area":"Base Game","biome":"Peaceful Meadow","food":"Carrot (vegetables/grains also count)","feeds":2,"variants":[{"name":"Black Rabbit","s":"AM A - A - A -"},{"name":"Brown Rabbit","s":"PM - A A - - A"},{"name":"Calico Rabbit","s":"- - - - A - -"},{"name":"Classic Rabbit","s":"PM A - - A - A"},{"name":"White Rabbit","s":"AM - A - A A -"}]},
+  {"type":"Sea Turtle","area":"Base Game","biome":"Dazzle Beach","food":"Seaweed (any seafood also counts)","feeds":3,"variants":[{"name":"Black Sea Turtle","s":"- A - - - - -"},{"name":"Brown Sea Turtle","s":"AM A - A - A -"},{"name":"Classic Sea Turtle","s":"PM A - - A - A"},{"name":"Purple Sea Turtle","s":"AM - A - A A -"},{"name":"White Sea Turtle","s":"PM - A A - - A"}]},
+  {"type":"Raccoon","area":"Base Game","biome":"Forest of Valor","food":"Blueberry (other berries also count)","feeds":3,"variants":[{"name":"Black Raccoon","s":"PM - A A - - A"},{"name":"Blue Raccoon","s":"- - - A - - -"},{"name":"Classic Raccoon","s":"PM A - - A - A"},{"name":"Red Raccoon","s":"AM A - A - A -"},{"name":"White Raccoon","s":"AM - A - A A -"}]},
+  {"type":"Crocodile","area":"Base Game","biome":"Glade of Trust","food":"Lobster (Glade of Trust fish also count)","feeds":4,"variants":[{"name":"Blue Crocodile","s":"AM A - A - A -"},{"name":"Classic Crocodile","s":"PM A - - A - A"},{"name":"Golden Crocodile","s":"AM - A - A A -"},{"name":"Pink Crocodile","s":"- - - - - - A"},{"name":"Red Crocodile","s":"PM - A A - - A"},{"name":"White Crocodile","s":"A - - - - - -"}]},
+  {"type":"Sunbird","area":"Base Game","biome":"Sunlit Plateau","food":"Flowers in its colours (Emerald: green/yellow; Golden: orange/yellow; Orchid: pink/purple; Red: blue/red; Turquoise: green/pink)","feeds":4,"variants":[{"name":"Emerald Sunbird","s":"PM - A A - - A"},{"name":"Golden Sunbird","s":"AM - A - A A -"},{"name":"Orchid Sunbird","s":"- - - - - A -"},{"name":"Red Sunbird","s":"PM A - - A - A"},{"name":"Turquoise Sunbird","s":"AM A - A - A -"}]},
+  {"type":"Fox","area":"Base Game","biome":"Frosted Heights","food":"White Sturgeon (Frosted Heights fish also count)","feeds":5,"variants":[{"name":"Black Fox","s":"PM - A A - - A"},{"name":"Blue Fox","s":"AM - A - A A -"},{"name":"Classic Fox","s":"AM A - A - A -"},{"name":"Red Fox","s":"- - - - - - A"},{"name":"White Fox","s":"PM A - - A - A"}]},
+  {"type":"Raven","area":"Base Game","biome":"Forgotten Lands","food":"Any 5-star meal (3-4 star meals also count)","feeds":5,"variants":[{"name":"Blue Raven","s":"AM - A - A A -"},{"name":"Brown Raven","s":"- - A - - - -"},{"name":"Classic Raven","s":"PM A - - A - A"},{"name":"Red Raven","s":"AM A - A - A -"},{"name":"White Raven","s":"PM - A A - - A"}]},
+  {"type":"Capybara","area":"A Rift in Time","biome":"Wild Tangle","food":"Cabbage","feeds":3,"variants":[{"name":"Black and White Capybara","s":"PM - A - A PM PM","at":"The Promenade"},{"name":"Blue Striped Capybara","s":"- AM AM AM A - A","at":"The Grove"},{"name":"Classic Capybara","s":"A","at":"The Grasslands"},{"name":"Gray Spotted Capybara","s":"A PM PM PM - A -","at":"The Lagoon"},{"name":"Red and White Striped Capybara","s":"- - - - - - A","at":"The Lagoon"},{"name":"Toon Capybara","s":"A","at":"The Grove","q":"oswald--the-spark-of-imagination"}]},
+  {"type":"Cobra","area":"A Rift in Time","biome":"Glittering Dunes","food":"Egg (dairy & oil ingredients also count)","feeds":3,"variants":[{"name":"Blue and Red Striped Cobra","s":"A PM PM - A - PM","at":"The Wastes"},{"name":"Classic Cobra","s":"A","at":"The Plains"},{"name":"Green and White Striped Cobra","s":"- - - - A - -","at":"The Borderlands"},{"name":"Pink Spotted Cobra","s":"AM A - AM AM A -","at":"The Oasis"},{"name":"Toon Cobra","s":"A","at":"The Wastes","q":"oswald--the-spark-of-imagination"},{"name":"Yellow and Purple Striped Cobra","s":"PM - A PM PM - A","at":"The Borderlands"}]},
+  {"type":"Monkey","area":"A Rift in Time","biome":"Ancient's Landing","food":"Any 5-star dessert (3-star+ meals also count)","feeds":null,"variants":[{"name":"Beige Monkey","s":"A PM - PM A PM -","at":"The Ruins"},{"name":"Black and Brown Monkey","s":"PM - PM A PM - A","at":"The Courtyard"},{"name":"Black and Gray Monkey","s":"- - A - - - -","at":"The Ruins"},{"name":"Classic Monkey","s":"A","at":"The Docks"},{"name":"Red and Beige Monkey","s":"- AM A AM - AM A","at":"The Overlook"},{"name":"Toon Monkey","s":"A","at":"The Docks","q":"oswald--the-spark-of-imagination"}]},
+  {"type":"Baby Dragon","area":"Storybook Vale","biome":"Everafter","food":"Pure Ice or Magma (any gem also counts)","feeds":null,"variants":[{"name":"Blue Baby Dragon","s":"- - A A A A -","at":"The Wild Woods"},{"name":"Green Baby Dragon","s":"10-18 10-18 10-18 10-18 10-18 - -","at":"The Fallen Fortress"},{"name":"Purple Baby Dragon","s":"AM","at":"The Beanstalk Marshes"},{"name":"Red Baby Dragon","s":"A A - - - - A","at":"Teapot Falls"},{"name":"Teal Baby Dragon","s":"A - - A A A A","at":"The Wild Woods"}]},
+  {"type":"Pegasus","area":"Storybook Vale","biome":"Mythopia","food":"Any 4-star+ vegetable meal","feeds":null,"variants":[{"name":"Black Pegasus","s":"A - - A A A A","at":"The Elysian Fields"},{"name":"Blue Pegasus","s":"- A A A - - -","at":"The Fiery Plains"},{"name":"Peach Pegasus","s":"6-14","at":"Mount Olympus"},{"name":"Pink Pegasus","s":"A - - - A A A","at":"The Elysian Fields"},{"name":"Yellow Pegasus","s":"- - 18-24 18-24 18-24 18-24 18-24","at":"The Statue's Shadow"}]},
+  {"type":"Owl","area":"Storybook Vale","biome":"The Bind","food":"Barley (any grain also counts)","feeds":null,"variants":[{"name":"Brown Owl","s":"- A A A A A -","at":"The Library of Lore"},{"name":"Dark Owl","s":"A - - - - - A","at":"The Library of Lore"},{"name":"White Owl","s":"15-20","at":"The Bind"},{"name":"Purple Owl","s":"0-9","at":"The Bind"}]},
+  {"type":"Goose","area":"Wishblossom Ranch","biome":"Wishing Alps","food":"Red Currants (other berries also count)","feeds":1,"variants":[{"name":"Black Goose","s":"5-11","at":"Silver Summit"},{"name":"Blue Goose","s":"18-20","at":"Wishing Way"},{"name":"Golden Goose","s":"7-8+19-20","at":"Delver Dale"},{"name":"Goose","s":"A A - A - A -","at":"Wishblossom Ranch"},{"name":"True North Goose","s":"- - A - A - A","at":"Ranch Highlands"}]},
+  {"type":"Skunk","area":"Wishblossom Ranch","biome":"Glamour Gulch","food":"Button Mushroom or Pincushion Peach","feeds":2,"variants":[{"name":"Brown Skunk","s":"PM PM - PM - PM -","at":"Paisley Park"},{"name":"Patterned Skunk","s":"A","at":"Haute Plateau","w":"heavy clouds or rain"},{"name":"Skunk","s":"AM","at":"Runway River"},{"name":"White Skunk","s":"PM - PM - PM - PM","at":"Modish Marsh"}]},
+  {"type":"Sweet Bee","area":"Wishblossom Ranch","biome":"Pixie Acres","food":"Honey Coral (any flower also counts)","feeds":3,"variants":[{"name":"Blue Sweet Bee","s":"A","at":"Hunny Falls","w":"clear or lightly cloudy skies"},{"name":"Pink Sweet Bee","s":"A","at":"Pixie Flats"},{"name":"Sweet Bee","s":"7-20","at":"Sundae Shores"},{"name":"White Sweet Bee","s":"20-24","at":"Hundred-Acre Fields"}]},
+  {"type":"Hedgehog","area":"Honeyglow Woods","biome":"Honeyglow Woods","food":"Pufflebud Pods or Golden Honey (any fruit also counts)","feeds":3,"variants":[{"name":"Classic Hedgehog","s":"A","at":"Drowsybloom Acre"},{"name":"Green Hedgehog","s":"AM","at":"Gloommeadow"},{"name":"Orange Hedgehog","s":"PM - - PM - - PM","at":"Nectar Apiary"},{"name":"Yellow Hedgehog","s":"PM","at":"Braveheart Grove"}]},
+  {"type":"Toucan","area":"The Keepsake Sea","biome":"Shipwreck Shores","food":"Lychee (any fruit also counts)","feeds":1,"variants":[{"name":"Cloud Toucan","s":"PM","at":"Peddler's Post"},{"name":"Jungle Toucan","s":"PM - - PM - - PM","at":"Galleon Gulf"},{"name":"Sea Toucan","s":"AM - - AM - - AM","at":"Galleon Gulf"},{"name":"Shade Toucan","s":"A","at":"Barnacle Bay"},{"name":"Sun Toucan","s":"AM","at":"Infernal Fortress"}]},
+  {"type":"Meringuin","area":"The Keepsake Sea","biome":"Candy Cove","food":"Candy Pebbles (any fish also counts)","feeds":2,"variants":[{"name":"Cherry Soda Meringuin","s":"AM","at":"Peppermint Plaza"},{"name":"Frosted Blueberry Meringuin","s":"PM - - PM - - PM","at":"Sweetwater Wharf"},{"name":"Orange Cream Meringuin","s":"AM - - AM - - AM","at":"Sweetwater Wharf"},{"name":"Raspberry Sherbet Meringuin","s":"PM","at":"Shortcake Summit"},{"name":"Salted Licorice Meringuin","s":"A","at":"Frosted Fjord"}]},
+  {"type":"Axolotl","area":"The Keepsake Sea","biome":"Kingdom of Oublié","food":"Pink Coral (any seafood also counts)","feeds":3,"variants":[{"name":"Amethyst Axolotl","s":"AM","at":"Saltwater Square"},{"name":"Aquamarine Axolotl","s":"PM - - PM - - PM","at":"Forgotten Lagoon"},{"name":"Onyx Axolotl","s":"AM - - AM - - AM","at":"Forgotten Lagoon"},{"name":"Rose Quartz Axolotl","s":"A","at":"Coral Coast"},{"name":"Tourmaline Axolotl","s":"PM","at":"Grand Garden"}]}
 ];
 const FOLD_KEY  = "pp_ddv_folds";
 
@@ -1254,40 +1260,73 @@ function renderCritters(){
       for(const[lab,val]of[["Where",c.biome],["Food",c.food],["Feedings",c.feeds]]){if(!val)continue;
         if(meta.childNodes.length)meta.append(" · ");const b=document.createElement("b");b.textContent=lab+" ";meta.append(b,String(val))}
       const chips=document.createElement("div");chips.className="dv-vchips";
+      // "Black Squirrel" reads as just "Black" inside the Squirrel card
+      const short=x=>x.name.replace(new RegExp("\\s+"+c.type+"$","i"),"")||x.name;
+      const ul=document.createElement("ul");ul.className="dv-sched";
       for(const x of c.variants){const id=slug(x.name),on=!!C.data[id];
-        const b=document.createElement("button");b.className="dv-vchip"+(x.rare?" rare":"");b.setAttribute("aria-pressed",on);
-        // "Black Squirrel" reads as just "Black" inside the Squirrel card
-        b.textContent=x.name.replace(new RegExp("\\s+"+c.type+"$","i"),"")||x.name;b.setAttribute("aria-label",x.name+(x.rare?" (rare)":""));
-        if(x.rare)b.title=x.rare;
-        b.onclick=()=>C.set(id,!on);chips.append(b)}
-      card.append(h,meta,chips);
-      const rares=c.variants.filter(x=>x.rare);
-      if(rares.length){const p=document.createElement("p");p.className="rare-note";p.textContent=rares.map(x=>`${x.name}: ${x.rare.replace(/^(rare|limited):\s*/i,"")}`).join(" · ");card.append(p)}
+        const b=document.createElement("button");b.className="dv-vchip"+(rareCr(x)?" rare":"");b.setAttribute("aria-pressed",on);
+        b.textContent=short(x);b.setAttribute("aria-label",x.name+(rareCr(x)?" (rare)":""));
+        b.title=whenText(x,c);
+        b.onclick=()=>C.set(id,!on);chips.append(b);
+        const li=document.createElement("li");const nb=document.createElement("b");nb.textContent=short(x)+" ";
+        li.append(nb,whenText(x,c));if(rareCr(x))li.className="rare";ul.append(li)}
+      card.append(h,meta,chips,ul);
       grid.append(card)}
     body.append(grid);L.append(det)}
   $("c-foot").textContent=CRITTER_SOURCE;
   renderNow();
 }
 
-/* ---------------- critters out right now ----------------
+/* ---------------- critter schedules ----------------
    The game runs on the console's own clock, so this device's clock is the
-   best guess. `when` on a variant: d = days (0 = Sunday), h = [from, to)
-   hour windows, w = weather it needs, q = quest id that must be Done. */
+   best guess. CRITTERS above explains the `s` schedule strings. */
 const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const DAB=DAYS.map(d=>d.slice(0,3));
 const fmtHour=h=>{h%=24;return h===0?"midnight":h===12?"noon":`${h%12} ${h<12?"AM":"PM"}`};
-function outNow(x,now){
-  const w=x.when;if(!w)return true;
-  if(w.q&&st(w.q)!=="d")return false;
-  if(w.d&&!w.d.includes(now.getDay()))return false;
-  if(w.h){const t=now.getHours()+now.getMinutes()/60;if(!w.h.some(([a,b])=>t>=a&&t<b))return false}
-  return true;
+const clock=h=>`${h%12||12} ${h%24<12?"AM":"PM"}`;
+// Sunday to Saturday, each a list of [from, to) hour windows ([] = not out that day)
+const SCHED=new Map();
+function sched(x){
+  if(!SCHED.has(x)){const t=x.s.split(" ");
+    SCHED.set(x,DAYS.map((_,i)=>{const k=t.length===1?t[0]:t[i];
+      return k==="-"?[]:k==="A"?[[0,24]]:k==="AM"?[[0,12]]:k==="PM"?[[12,24]]:k.split("+").map(r=>r.split("-").map(Number))}))}
+  return SCHED.get(x);
 }
-// "today only", "until 8 PM", or both, for a variant that's out now
+const anyTime=x=>sched(x).every(d=>d.length===1&&d[0][0]===0&&d[0][1]===24);
+const oneDay=x=>sched(x).filter(d=>d.length).length===1;
+// dashed chips: one day a week, or it needs the weather or a quest
+const rareCr=x=>oneDay(x)||!!x.w||!!x.q;
+const fmtWin=d=>d.map(([a,b])=>a===0&&b===24?"all day":`${clock(a)}–${clock(b)}`).join(" & ");
+// [0,3,6] -> "Sun, Wed, Sat"; three or more in a row -> "Tue–Sat"
+function dayList(ds){const out=[];
+  for(let i=0;i<ds.length;){let j=i;while(j+1<ds.length&&ds[j+1]===ds[j]+1)j++;
+    out.push(j-i>=2?`${DAB[ds[i]]}–${DAB[ds[j]]}`:ds.slice(i,j+1).map(d=>DAB[d]).join(", "));i=j+1}
+  return out.join(", ")}
+// "Sun 12 AM–12 PM; Tue, Thu, Fri all day", "Saturdays only", "daily 3 PM–8 PM", "any time"
+function schedText(x){const g=new Map();
+  sched(x).forEach((d,i)=>{if(!d.length)return;const k=fmtWin(d);g.has(k)?g.get(k).push(i):g.set(k,[i])});
+  if(g.size===1){const[[k,ds]]=[...g];
+    if(ds.length===7)return k==="all day"?"any time":`daily ${k}`;
+    if(ds.length===1&&k==="all day")return `${DAYS[ds[0]]}s only`}
+  return [...g].map(([k,ds])=>`${dayList(ds)} ${k}`).join("; ")}
+// the card line: schedule, then the spot, weather and quest when there's one
+function whenText(x,c){const bits=[schedText(x)];
+  if(x.at&&x.at!==c.biome)bits.push(x.at);
+  if(x.w)bits.push(`only in ${x.w}`);
+  if(x.q)bits.push(`after Oswald's quest "The Spark of Imagination"`);
+  return bits.join(" · ")}
+
+/* ---------------- critters out right now ---------------- */
+function outNow(x,now){
+  if(x.q&&st(x.q)!=="d")return false;
+  const t=now.getHours()+now.getMinutes()/60;
+  return sched(x)[now.getDay()].some(([a,b])=>t>=a&&t<b);
+}
+// "Saturdays only" or "until 8 PM", for a colour that's out now
 function closes(x,now){
-  const w=x.when,bits=[];
-  if(w.d&&w.d.length<7)bits.push(w.d.length===1?`${DAYS[w.d[0]]}s only`:"today");
-  if(w.h){const t=now.getHours()+now.getMinutes()/60,win=w.h.find(([a,b])=>t>=a&&t<b);if(win)bits.push(`until ${fmtHour(win[1])}`)}
-  return bits.join(", ");
+  if(oneDay(x))return `${DAYS[now.getDay()]}s only`;
+  const t=now.getHours()+now.getMinutes()/60,win=sched(x)[now.getDay()].find(([a,b])=>t>=a&&t<b);
+  return win?`until ${fmtHour(win[1])}`:"";
 }
 function renderNow(){
   const now=new Date(),L=$("cn-list");L.innerHTML="";
@@ -1295,24 +1334,23 @@ function renderNow(){
   const missing=[];
   for(const c of CRITTERS){if(!OWNED.includes(c.area))continue;
     for(const x of c.variants)if(!C.data[slug(x.name)])missing.push({c,x})}
-  // day or hour windows make a colour "limited"; a quest unlock alone doesn't
-  const timed=x=>!!x.when&&!!(x.when.d||x.when.h),weathery=x=>!!x.when&&!!x.when.w;
-  const limited=missing.filter(({x})=>timed(x)&&!weathery(x)&&outNow(x,now));
-  const always=missing.filter(({x})=>!timed(x)&&!weathery(x)&&outNow(x,now));
-  const weather=missing.filter(({x})=>weathery(x)&&outNow(x,now));
+  // out now but not every hour of every day makes a colour "limited"; a quest unlock alone doesn't
+  const limited=missing.filter(({x})=>!anyTime(x)&&!x.w&&outNow(x,now));
+  const always=missing.filter(({x})=>anyTime(x)&&!x.w&&outNow(x,now));
+  const weather=missing.filter(({x})=>x.w&&outNow(x,now));
   const n=limited.length+always.length;
   $("cn-count").textContent=n?plural(n,"colour"):"";
   // one compact line of chips per group; the full cards below have the where and the food
   const group=(label,items,cls,note)=>{
     const g=document.createElement("div");g.className="dv-nowgrp"+(cls?" "+cls:"");
     if(label){const h=document.createElement("span");h.className="dv-label";h.textContent=label;g.append(h)}
-    for(const{x}of items){const btn=document.createElement("button");btn.className="dv-vchip"+(x.when?" rare":"");
+    for(const{x}of items){const btn=document.createElement("button");btn.className="dv-vchip"+(rareCr(x)?" rare":"");
       btn.setAttribute("aria-pressed","false");btn.textContent=x.name+(note?` · ${note(x)}`:"");
       btn.setAttribute("aria-label",`${x.name}: mark befriended`);btn.onclick=()=>C.set(slug(x.name),true);g.append(btn)}
     return g;
   };
   if(limited.length)L.append(group("Limited",limited,"limited",x=>closes(x,now)));
-  if(weather.length)L.append(group("If the weather's right",weather,"",x=>`needs ${x.when.w}`));
+  if(weather.length)L.append(group("If the weather's right",weather,"",x=>`needs ${x.w}`));
   // the always-out ones are the long list, so they wait behind a tap
   if(always.length){
     const det=document.createElement("details");det.className="dv-nowmore";det.open=folds.has("cnow-any:open");
