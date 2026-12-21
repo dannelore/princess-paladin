@@ -450,7 +450,9 @@ return {
      so far: Reducto comes after Dragons, the Time-Turner after Dementor's
      Kiss, and Dark Magic, Griphook and the house disguises are Free Play.
      IGN names the house of a crest piece in only two levels, so elsewhere
-     the pieces tick the house boxes in order.
+     the pieces tick the house boxes in order. Out of the Dungeon is set from
+     our own game: Hufflepuff is the Reducto fountain, so Ravenclaw gets the
+     lanterns.
      needs{} covers Hogwarts and the extras by tick id, tokNeeds{} the tokens
      outside the levels by slug. */
   crestHouses: false,
@@ -480,8 +482,8 @@ return {
     ],
     y1l2: [
       ["cg", "Hit all nine flower vases in the first corridor.", "", "s"],
-      ["ch", "Tug every lantern high on the hallway and bathroom walls.", "", "s"],
-      ["cr", "Reducto the valve of the fountain the troll smashes, ride the geyser up.", "Reducto", "f"],
+      ["cr", "Tug every lantern high on the hallway and bathroom walls.", "", "s"],
+      ["ch", "Reducto the valve of the fountain the troll smashes, ride the geyser up.", "Reducto", "f"],
       ["cs", "Lift all three flopping fish back into the fountain.", "", "s"],
       ["stu", "Last room: search the stalls the troll knocks open.", "", "s"],
       ["ron-girl-disguise", "Light puzzle just right of the start.", "Hermione", "f"],
