@@ -450,9 +450,11 @@ return {
      so far: Reducto comes after Dragons, the Time-Turner after Dementor's
      Kiss, and Dark Magic, Griphook and the house disguises are Free Play.
      IGN names the house of a crest piece in only two levels, so elsewhere
-     the pieces tick the house boxes in order. Out of the Dungeon is set from
-     our own game: Hufflepuff is the Reducto fountain, so Ravenclaw gets the
-     lanterns.
+     the pieces tick the house boxes in order. Two levels are set from our own
+     game, where Ravenclaw came on the story run and Hufflepuff is the Reducto
+     piece: Out of the Dungeon (Ravenclaw the lanterns, Hufflepuff the
+     fountain) and A Jinxed Broom (Ravenclaw the fallen blocks, Hufflepuff
+     the back gate).
      needs{} covers Hogwarts and the extras by tick id, tokNeeds{} the tokens
      outside the levels by slug. */
   crestHouses: false,
@@ -492,8 +494,8 @@ return {
     ],
     y1l3: [
       ["cg", "Raise all the red-and-beige flags: two on the starting platform, three just right.", "", "s"],
-      ["ch", "Once the pet climbs the tubing, stack the fallen blocks and jump for the dangling piece.", "", "s"],
-      ["cr", "Up the block stairs: Reducto the back gate, knock out the pixies holding the chest.", "Reducto", "f"],
+      ["cr", "Once the pet climbs the tubing, stack the fallen blocks and jump for the dangling piece.", "", "s"],
+      ["ch", "Up the block stairs: Reducto the back gate, knock out the pixies holding the chest.", "Reducto", "f"],
       ["cs", "Past the barrier left of the ladder: Dark Magic the container.", "Dark Magic", "f"],
       ["stu", "Up the block stairs: Reducto the iron bars left of the light puzzle.", "Reducto", "f"],
       ["fred-quidditch", "Reducto the chest left of Scabbers' tubing.", "Reducto", "f"],
