@@ -33,6 +33,11 @@
        chars[]     [name, cost, where, page?]  where = a level id, "start" or a place
                    ticks found:<slug> (token) and got:<slug> (bought)
        trophyGroups[] { title, note, trophies[{ id, name, text, track?, plat? }] }
+       finds{}     per level: [what, hint, needs, when] for each crest piece,
+                   the student and each token, for the Collectibles list
+       needs{}     what an area item or extras tick needs, by tick id
+       tokNeeds{}  what a token outside the levels needs, by slug
+       tagNotes{}  a line on what a need means
 
      Firestore, one document per game:
        sidequest/lego-hp      Years 1–4  { done:{tickId:true}, counts:{counterId:n} }
@@ -237,6 +242,73 @@
   .lh-group-head{ display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
   .lh-group-head h3{ font-family: var(--font-serif); font-weight: 600; font-size: 1.45rem; margin: 0; }
 
+  /* ---- the Collectibles list ---- */
+  .lh-filters{ display: flex; flex-direction: column; gap: 8px; }
+  .lh-filters .pp-pill{ padding: 6px 12px; }
+  .lh-flabel{ font-size: .6rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); min-width: 44px; }
+  .lh-select{
+    font: inherit; font-size: .86rem; padding: 7px 30px 7px 12px; border: 1px solid var(--line-strong); border-radius: 999px;
+    background: var(--white); color: var(--ink); max-width: 100%; cursor: pointer;
+  }
+  .lh-select:focus-visible{ outline: 2px solid var(--accent); outline-offset: 2px; }
+  .lh-list-head{ display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+  .lh-legend{ margin: 0; font-size: .84rem; color: var(--ink-soft); }
+  .lh-legend b{ color: var(--ink); font-weight: 600; }
+
+  .lh-cols, .lh-row{
+    display: grid; gap: 4px 14px;
+    grid-template-columns: 20px minmax(0,1fr) minmax(0,11.5rem) 6.6rem minmax(0,10rem);
+  }
+  .lh-cols{ padding: 0 13px 0 16px; align-items: end; }
+  .lh-cols button{
+    background: none; border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer;
+    font-size: .6rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft);
+  }
+  .lh-cols button:hover{ color: var(--accent-deep); }
+  .lh-cols button[aria-pressed="true"]{ color: var(--accent-deep); }
+  .lh-cols button[aria-pressed="true"]::after{ content: " \25B2"; }
+  .lh-cols button[data-dir="-1"]::after{ content: " \25BC"; }
+  .lh-cols .lh-sortby{ display: none; }
+  .lh-rows{ margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  .lh-row{
+    --c: var(--accent-deep); align-items: start; font-size: .9rem; line-height: 1.45;
+    background: var(--white); border: 1px solid var(--line); border-left: 4px solid var(--c);
+    border-radius: var(--radius-sm); padding: 10px 12px;
+  }
+  .lh-row[data-k="student"]{ --c: var(--k-student); }
+  .lh-row[data-k="gold"]{ --c: var(--k-gold); }
+  .lh-row[data-k="red"]{ --c: var(--k-red); }
+  .lh-row[data-k="token"]{ --c: var(--dusk); }
+  .lh-row[data-k="crest"]{ --c: var(--sage-deep); }
+  .lh-row[data-house="gry"]{ --c: var(--gry); }
+  .lh-row[data-house="huf"]{ --c: var(--huf); }
+  .lh-row[data-house="rav"]{ --c: var(--rav); }
+  .lh-row[data-house="sly"]{ --c: var(--sly); }
+  .lh-row>input{ width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--c); cursor: pointer; }
+  .lh-row label{ cursor: pointer; }
+  .lh-row label b{ font-weight: 600; }
+  .lh-row .lh-kind{ color: var(--c); }
+  .lh-row.done{ background: transparent; border-left-color: var(--line-strong); }
+  .lh-row.done label{ color: var(--ink-soft); text-decoration: line-through; text-decoration-thickness: 1px; }
+  .lh-row-where{ font-size: .82rem; line-height: 1.35; color: var(--ink-soft); }
+  .lh-row-where>*:first-child{ display: block; color: var(--ink); }
+  .lh-row-where a{ color: var(--ink); }
+  .lh-row-more{ font-size: .8rem; color: var(--ink-soft); }
+  .lh-when{
+    justify-self: start; font-size: .6rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase;
+    border-radius: 999px; padding: 4px 9px; white-space: nowrap; border: 1px solid transparent;
+  }
+  .lh-when.s{ background: rgba(46,106,69,.12); color: var(--sage-deep); }
+  .lh-when.f{ background: var(--dusk); color: #fff; }
+  .lh-when.h{ border-color: var(--line-strong); color: var(--ink-soft); }
+  .lh-tags{ display: flex; flex-wrap: wrap; gap: 4px; }
+  .lh-tag{
+    font-size: .74rem; line-height: 1.3; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-strong);
+    background: var(--panel); color: var(--ink); white-space: nowrap;
+  }
+  .lh-tag.none{ border-color: transparent; background: none; padding-left: 0; color: var(--ink-soft); font-style: italic; }
+  .lh-tag[title]{ cursor: help; }
+
   .lh-none{ margin: 0; font-family: var(--font-serif); font-style: italic; color: var(--ink-soft); }
   .lh-foot{ font-family: var(--font-serif); font-style: italic; font-size: .92rem; color: var(--ink-soft); text-align: center; max-width: 660px; margin: 4px auto 0; line-height: 1.5; }
   .lh-reset{ background: none; border: 0; padding: 0; font: inherit; color: var(--accent-deep); cursor: pointer; text-decoration: underline; }
@@ -244,6 +316,16 @@
   @media (max-width: 860px){
     .lh-glance{ grid-template-columns: repeat(3,minmax(0,1fr)); }
     .lh-areas, .lh-panels{ grid-template-columns: 1fr; }
+    /* the list folds into cards: what and how on top, then where, when, needs */
+    .lh-row{ grid-template-columns: 20px auto minmax(0,1fr); }
+    .lh-row>:nth-child(2), .lh-row>:nth-child(3){ grid-column: 2 / -1; }
+    .lh-row>:nth-child(4){ grid-column: 2; }
+    .lh-row>:nth-child(5){ grid-column: 3; }
+    .lh-cols{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 0; }
+    .lh-cols .lh-sortby{ display: inline; font-size: .6rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); }
+    .lh-cols button{ border: 1px solid var(--line-strong); border-radius: 999px; padding: 6px 11px; background: var(--white); }
+    .lh-cols button[aria-pressed="true"]{ border-color: var(--accent-deep); }
+    .lh-cols>span:not(.lh-sortby){ display: none; }
   }
   @media (max-width: 560px){
     .lh-glance{ grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -283,6 +365,7 @@
 
     <div class="lh-bar" aria-label="Sections">
       <button class="pp-pill" type="button" data-tab="story"    aria-pressed="true">Story levels</button>
+      <button class="pp-pill" type="button" data-tab="list"     aria-pressed="false">Collectibles</button>
       <button class="pp-pill" type="button" data-tab="hogwarts" aria-pressed="false">Hogwarts</button>
       <button class="pp-pill" type="button" data-tab="extras"   aria-pressed="false">Extras</button>
       <button class="pp-pill" type="button" data-tab="characters" aria-pressed="false">Characters</button>
@@ -314,6 +397,31 @@
       <button class="pp-pill" type="button" data-kind="red"     aria-pressed="false">Red Bricks</button>
     </div>
 
+    <div class="lh-filters" id="lbar" hidden>
+      <div class="lh-bar" role="group" aria-label="What">
+        <span class="lh-flabel">What</span>
+        <button class="pp-pill" type="button" data-ltype="all"     aria-pressed="true">Everything</button>
+        <button class="pp-pill" type="button" data-ltype="student" aria-pressed="false">Students</button>
+        <button class="pp-pill" type="button" data-ltype="crest"   aria-pressed="false">Crests</button>
+        <button class="pp-pill" type="button" data-ltype="gold"    aria-pressed="false">Gold Bricks</button>
+        <button class="pp-pill" type="button" data-ltype="red"     aria-pressed="false">Red Bricks</button>
+        <button class="pp-pill" type="button" data-ltype="token"   aria-pressed="false">Tokens</button>
+      </div>
+      <div class="lh-bar" role="group" aria-label="When">
+        <span class="lh-flabel">When</span>
+        <button class="pp-pill" type="button" data-lwhen="all" aria-pressed="true">Any time</button>
+        <button class="pp-pill" type="button" data-lwhen="s"   aria-pressed="false">Story</button>
+        <button class="pp-pill" type="button" data-lwhen="f"   aria-pressed="false">Free Play</button>
+        <button class="pp-pill" type="button" data-lwhen="h"   aria-pressed="false">Between levels</button>
+      </div>
+      <div class="lh-bar">
+        <span class="lh-flabel">Needs</span>
+        <select class="lh-select" id="lneed" aria-label="What it needs"></select>
+        <span class="lh-flabel">Where</span>
+        <select class="lh-select" id="larea" aria-label="Where it is"></select>
+      </div>
+    </div>
+
     <div id="body" style="display:flex;flex-direction:column;gap:18px;"></div>
 
     <p class="lh-foot" id="foot"></p>
@@ -338,8 +446,13 @@
 
 const FOLD_KEY  = "pp_lego_hp_folds";
 const VIEW_KEY  = "pp_lego_hp_view";
-const TABS      = ["story","hogwarts","extras","characters","trophies"];
+const TABS      = ["story","list","hogwarts","extras","characters","trophies"];
 const KIND_LABEL = { student:"Student", gold:"Gold Brick", red:"Red Brick" };
+/* the Collectibles list */
+const TYPE_LABEL = { student:"Student", crest:"Crest", gold:"Gold Brick", red:"Red Brick", token:"Token" };
+const TYPE_ORDER = ["student","crest","gold","red","token"];
+const WHEN_LABEL = { s:"Story", f:"Free Play", h:"Between levels" };
+const SORTS      = ["what","where","when","needs"];
 const HOUSES = [
   { key:"cg", name:"Gryffindor", cls:"gry" },
   { key:"ch", name:"Hufflepuff", cls:"huf" },
@@ -369,11 +482,63 @@ function pick(id){
     level: LEVELS.find(l => l.id === where) || null,
     start: where === "start"
   }));
+  ROWS = buildRows();
+}
+
+/* Everything you hunt for as one list, in game order: each level's crest
+   pieces, student and tokens (from G.finds), then what's between the levels
+   (the areas), the Gold Bricks in the extras, and the tokens out in the
+   world. Each row knows its tick, when it can be had and what it needs. */
+let ROWS = [];
+function buildRows(){
+  const rows = [];
+  const tags = s => s ? s.split("+") : [];
+  const byId = {};
+  CHARS.forEach(c => byId[c.id] = c);
+  G.years.forEach(y => LEVELS.filter(l => l.year === y.key).forEach((l, i) => {
+    ((G.finds || {})[l.id] || []).forEach(([what, hint, needs, when]) => {
+      const house = HOUSES.find(h => h.key === what);
+      const c = house || what === "stu" ? null : byId[what];
+      rows.push({
+        type: house ? "crest" : c ? "token" : "student",
+        tick: c ? "found:" + c.id : `${l.id}:${what}`,
+        name: house ? (G.crestHouses ? house.name : "") : c ? c.name : "",
+        house: house && G.crestHouses ? house.cls : "",
+        how: hint || (what === "stu" ? l.stu || "" : ""),
+        level: l, where: l.name, sub: `${y.title} · Level ${i + 1}`, area: "y:" + y.key,
+        when, needs: tags(needs), char: c
+      });
+    });
+  }));
+  let region = "";
+  G.areas.forEach(a => {
+    region = a.region || region;
+    a.items.forEach(it => rows.push({
+      type: it.kind, tick: it.id, name: it.kind === "red" ? it.name || "" : "", how: it.text,
+      where: a.name, sub: region || G.tabs.hogwarts, area: "hub", when: "h", needs: tags((G.needs || {})[it.id])
+    }));
+  });
+  G.extras.forEach(p => (p.ticks || []).filter(x => x.kind === "gold").forEach(x => rows.push({
+    type: "gold", tick: x.id, name: x.name || "", how: x.name ? x.text || "" : x.text,
+    where: p.title, sub: G.tabs.extras, area: "extras",
+    when: x.id.startsWith("lesson:") ? "s" : "h", needs: tags((G.needs || {})[x.id])
+  })));
+  /* tokens out in the world, by place */
+  CHARS.filter(c => !c.level && !c.start)
+    .map(c => { const [place, rest] = c.where.split(/:\s(.+)/); return { c, place, rest: rest || "" }; })
+    .sort((a, b) => a.place.localeCompare(b.place) || a.c.n - b.c.n)
+    .forEach(({ c, place, rest }) => rows.push({
+      type: "token", tick: "found:" + c.id, name: c.name, how: rest, where: place, sub: G.tabs.hogwarts,
+      area: "hub", when: "h", needs: tags((G.tokNeeds || {})[c.id]), char: c
+    }));
+  rows.forEach((r, n) => r.n = n);
+  return rows;
 }
 
 let state = { done:{}, counts:{} };
 let tab = "story", kind = "all", hideDone = false, gameId = GAMES[0].id;
 let cview = "all", cgroup = "place", q = "";
+let ltype = "all", lwhen = "all", lneed = "all", larea = "all", lsort = "where", ldir = 1;
 let folds = new Set();
 
 try{ folds = new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || "[]")); }catch(e){}
@@ -386,6 +551,12 @@ try{
     if(GAMES.some(g => g.id === v.game)) gameId = v.game;
     if(["all","find","buy","got"].includes(v.cview)) cview = v.cview;
     if(["place","shop"].includes(v.cgroup)) cgroup = v.cgroup;
+    if(TYPE_LABEL[v.ltype]) ltype = v.ltype;
+    if(WHEN_LABEL[v.lwhen]) lwhen = v.lwhen;
+    if(typeof v.lneed === "string") lneed = v.lneed;
+    if(typeof v.larea === "string") larea = v.larea;
+    if(SORTS.includes(v.lsort)) lsort = v.lsort;
+    if(v.ldir === -1) ldir = -1;
   }
 }catch(e){}
 /* the hash is "#tab" or "#game/tab", e.g. #5-7/trophies */
@@ -542,10 +713,10 @@ function renderTop(t){
 
   /* each tile opens the list it counts */
   const facts = [
-    ["Gold Bricks", t.gold, 200, "hogwarts:gold"],
-    ["Students in Peril", t.students, t.studentsMax, "hogwarts:student"],
-    ["House Crests", t.crests, LEVELS.length * 4, "story"],
-    ["Red Bricks found", t.reds, C_RED.length, "hogwarts:red"],
+    ["Gold Bricks", t.gold, 200, "list:gold"],
+    ["Students in Peril", t.students, t.studentsMax, "list:student"],
+    ["House Crests", t.crests, LEVELS.length * 4, "list:crest"],
+    ["Red Bricks found", t.reds, C_RED.length, "list:red"],
     ["Characters", t.characters, CHARS.length, "characters"],
     ["Trophies", t.trophies, TROPHIES.length, "trophies"]
   ];
@@ -791,6 +962,95 @@ function renderTrophies(t){
   }).join("") + `<p class="lh-sub" style="text-align:center">${esc(G.trophyNote)} Tick a trophy when it pops; the counts beside them come from the ticks on the other tabs.</p>`;
 }
 
+/* ---------------- the Collectibles list ---------------- */
+const rowDone = r => r.char ? found(r.char) : on(r.tick);
+const SORTERS = {
+  what:  (a, b) => TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type),
+  where: (a, b) => a.n - b.n,
+  when:  (a, b) => "sfh".indexOf(a.when) - "sfh".indexOf(b.when),
+  needs: (a, b) => a.needs.join(" + ").localeCompare(b.needs.join(" + "))
+};
+/* a saved filter can name a need or a place the other game hasn't got */
+const listNeed = () => lneed === "all" || lneed === "none" || ROWS.some(r => r.needs.includes(lneed)) ? lneed : "all";
+const listAreas = () => [["all", "Everywhere"], ...G.years.map(y => ["y:" + y.key, y.title]), ["hub", G.tabs.hogwarts], ["extras", G.tabs.extras]];
+const listArea = () => listAreas().some(([v]) => v === larea) ? larea : "all";
+function listWanted(r, need, area){
+  return (ltype === "all" || r.type === ltype)
+      && (lwhen === "all" || r.when === lwhen)
+      && (need === "all" || (need === "none" ? !r.needs.length : r.needs.includes(need)))
+      && (area === "all" || r.area === area);
+}
+let filledFor = "";
+function fillListFilters(){
+  if(filledFor !== G.id){
+    filledFor = G.id;
+    const n = {};
+    ROWS.forEach(r => r.needs.forEach(t => n[t] = (n[t] || 0) + 1));
+    $("lneed").innerHTML = `<option value="all">Anything</option><option value="none">Nothing extra (${ROWS.filter(r => !r.needs.length).length})</option>` +
+      Object.keys(n).sort((a, b) => a.localeCompare(b)).map(t => `<option value="${esc(t)}">${esc(t)} (${n[t]})</option>`).join("");
+    $("larea").innerHTML = listAreas().map(([v, label]) => `<option value="${esc(v)}">${esc(label)}</option>`).join("");
+  }
+  $("lneed").value = listNeed();
+  $("larea").value = listArea();
+  document.querySelectorAll("#lbar [data-ltype]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.ltype === ltype)));
+  document.querySelectorAll("#lbar [data-lwhen]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lwhen === lwhen)));
+}
+function tagHTML(t){
+  const note = (G.tagNotes || {})[t];
+  return `<span class="lh-tag"${note ? ` title="${esc(note)}"` : ""}>${esc(t)}</span>`;
+}
+function rowHTML(r){
+  const done = rowDone(r), id = "lc-" + r.tick;
+  const what = `<span class="lh-kind">${TYPE_LABEL[r.type]}</span>${r.name ? `<b>${esc(r.name)}</b>${r.how ? " " : ""}` : ""}${esc(r.how)}`;
+  const more = r.char ? `<div class="lh-row-more">${ext(G.charLink(r.char), "how to get them")}</div>` : "";
+  const where = r.level ? ext(G.levelLinks(r.level)[0][1], esc(r.where)) : `<span>${esc(r.where)}</span>`;
+  return `<li class="lh-row${done ? " done" : ""}" data-k="${r.type}"${r.house ? ` data-house="${r.house}"` : ""}>
+    <input type="checkbox" id="${esc(id)}" data-tick="${esc(r.tick)}"${done ? " checked" : ""}>
+    <div><label for="${esc(id)}">${what}</label>${more}</div>
+    <div class="lh-row-where">${where}<span>${esc(r.sub)}</span></div>
+    <span class="lh-when ${r.when}">${WHEN_LABEL[r.when]}</span>
+    <div class="lh-tags">${r.needs.length ? r.needs.map(tagHTML).join("") : `<span class="lh-tag none">Nothing extra</span>`}</div>
+  </li>`;
+}
+function colsHTML(){
+  return `<div class="lh-cols" role="group" aria-label="Sort the list">
+    <span class="lh-sortby">Sort by</span><span></span>
+    ${[["what","What"],["where","Where"],["when","When"],["needs","Needs"]].map(([k, label]) =>
+      `<button type="button" data-sort="${k}" aria-pressed="${lsort === k}"${lsort === k && ldir === -1 ? ` data-dir="-1"` : ""}>${label}</button>`).join("")}
+  </div>`;
+}
+function renderList(){
+  const need = listNeed(), area = listArea();
+  const all = ROWS.filter(r => listWanted(r, need, area));
+  const shown = all.filter(r => !(hideDone && rowDone(r)))
+    .sort((a, b) => SORTERS[lsort](a, b) * ldir || a.n - b.n);
+  const done = sum(all, r => rowDone(r) ? 1 : 0);
+  const filtered = ltype !== "all" || lwhen !== "all" || need !== "all" || area !== "all";
+
+  const notes = [];
+  if(need !== "all" && need !== "none" && (G.tagNotes || {})[need]) notes.push(`<b>${esc(need)}</b>: ${esc(G.tagNotes[need])}.`);
+  if(ltype === "crest" && !G.crestHouses) notes.push("IGN names the house of each piece in only two levels, so here they fill a level's house boxes in order.");
+  if(ltype === "gold"){
+    const counted = G.counters.filter(c => c.gold).map(c => c.label.toLowerCase());
+    notes.push(`Each level's own bricks (finishing it, True Wizard, the student and a full crest) are on the Story tab${counted.length ? `, and the ${counted.join(" and ")} are counted on the ${esc(G.tabs.extras)} tab` : ""}.`);
+  }
+  const key = Object.entries(G.tagNotes || {}).map(([t, n]) => `<b>${esc(t)}</b>: ${esc(n)}`).join(" &middot; ");
+
+  return `<section class="pp-panel" style="display:flex;flex-direction:column;gap:8px">
+      <p class="lh-sub">Everything there is to hunt for, in one list. <b>Story</b> means you can grab it the first time through,
+        <b>Free Play</b> means coming back with a character or spell the story doesn't give you yet, and <b>Between levels</b> is out in
+        ${esc(G.tabs.hogwarts)}. <b>Needs</b> is what it takes beyond your wand.</p>
+      ${key ? `<details><summary class="lh-sub" style="cursor:pointer">What the needs mean</summary><p class="lh-sub" style="margin-top:6px">${key}</p></details>` : ""}
+    </section>
+    <div class="lh-list-head">
+      <p class="lh-sub"><b>${done} / ${all.length}</b> done${hideDone && shown.length ? ` &middot; ${shown.length} left` : ""}</p>
+      ${filtered ? `<button class="lh-reset" type="button" id="lreset">Show everything</button>` : ""}
+    </div>
+    ${notes.map(n => `<p class="lh-legend">${n}</p>`).join("")}
+    ${shown.length ? colsHTML() + `<ul class="lh-rows">${shown.map(rowHTML).join("")}</ul>`
+                   : `<p class="lh-none" style="text-align:center">${all.length ? "All of these are done." : "Nothing matches those filters."}</p>`}`;
+}
+
 /* ---------------- search ----------------
    Everything in the picked game whose name or text has the words in it,
    ticks and all. Ignores Hide done: if you looked for it, it's shown. */
@@ -804,6 +1064,10 @@ function renderSearch(t){
   const levels = LEVELS.filter(l => hit(l.name, l.stu, ...charsIn(l).map(c => c.name)));
   if(levels.length) section("Story levels", levels.length, `<ol class="lh-levels">${levels.map(l =>
     levelHTML(l, yearLevels(l.year).indexOf(l), G.years.find(y => y.key === l.year).title)).join("")}</ol>`);
+
+  /* what's hidden in the levels, by its hint and what it needs */
+  const finds = ROWS.filter(r => r.level && hit(r.name, r.how, TYPE_LABEL[r.type], WHEN_LABEL[r.when], ...r.needs));
+  if(finds.length) section("Hidden in the levels", finds.length, `<ul class="lh-rows">${finds.map(rowHTML).join("")}</ul>`);
 
   let region = "", items = 0;
   const cards = G.areas.map(a => {
@@ -827,7 +1091,7 @@ function renderSearch(t){
   const trophies = TROPHIES.filter(x => hit(x.name, x.text));
   if(trophies.length) section("Trophies", trophies.length, `<ul class="lh-trophies">${trophies.map(x => trophyHTML(x, t)).join("")}</ul>`);
 
-  const n = levels.length + items + exRows.length + exCounters.length + chars.length + trophies.length;
+  const n = levels.length + finds.length + items + exRows.length + exCounters.length + chars.length + trophies.length;
   return `<div class="lh-results-head"><p class="lh-sub">${n ? `${n} found` : "Nothing found"} for &ldquo;${esc(q.trim())}&rdquo; in ${esc(G.title)}</p>
     <button class="lh-reset" type="button" id="clearQ">Clear the search</button></div>` + parts.join("");
 }
@@ -836,12 +1100,15 @@ function renderSearch(t){
 const searching = () => q.trim().length >= 2;
 function render(){
   /* keep focus steady across a redraw */
-  const focusId = document.activeElement && (document.activeElement.dataset.tick || document.activeElement.dataset.count);
+  const ae = document.activeElement, ds = ae && ae.dataset || {};
+  const focusSel = ds.tick ? `[data-tick="${CSS.escape(ds.tick)}"]` : ds.count ? `[data-count="${CSS.escape(ds.count)}"]`
+                 : ds.sort ? `[data-sort="${CSS.escape(ds.sort)}"]` : "";
   const t = totals();
   renderTop(t);
   $("body").innerHTML =
     searching()          ? renderSearch(t) :
     tab === "story"      ? renderStory() :
+    tab === "list"       ? renderList() :
     tab === "hogwarts"   ? renderHogwarts() :
     tab === "extras"     ? renderExtras() :
     tab === "characters" ? renderCharacters(t) : renderTrophies(t);
@@ -854,10 +1121,12 @@ function render(){
   document.querySelectorAll("#cview [data-cgroup]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.cgroup === cgroup)));
   $("kinds").hidden = searching() || tab !== "hogwarts";
   $("cview").hidden = searching() || tab !== "characters";
+  $("lbar").hidden = searching() || tab !== "list";
+  fillListFilters();
   $("hideDone").setAttribute("aria-pressed", String(hideDone));
   document.title = `LEGO Harry Potter · ${G.title}`;
-  if(focusId){
-    const el = document.querySelector(`[data-tick="${CSS.escape(focusId)}"],[data-count="${CSS.escape(focusId)}"]`);
+  if(focusSel){
+    const el = document.querySelector(focusSel);
     if(el) el.focus({ preventScroll:true });
   }
 }
@@ -880,6 +1149,12 @@ $("body").addEventListener("click", e => {
   const b = e.target.closest("[data-bump]");
   if(b) setCount(b.dataset.bump, cnt(b.dataset.bump) + (+b.dataset.by));
   if(e.target.closest("#clearQ")) clearSearch();
+  const s = e.target.closest("[data-sort]");
+  if(s){
+    if(lsort === s.dataset.sort) ldir = -ldir; else { lsort = s.dataset.sort; ldir = 1; }
+    saveView(); render();
+  }
+  if(e.target.closest("#lreset")){ ltype = lwhen = lneed = larea = "all"; saveView(); render(); }
 });
 function setCount(id, n){
   const c = counter(id);
@@ -897,7 +1172,7 @@ $("body").addEventListener("toggle", e => {
 
 function saveView(){
   history.replaceState(null, "", `#${G.id}/${tab}`);
-  try{ localStorage.setItem(VIEW_KEY, JSON.stringify({ game: G.id, tab, kind, hideDone, cview, cgroup })); }catch(e){}
+  try{ localStorage.setItem(VIEW_KEY, JSON.stringify({ game: G.id, tab, kind, hideDone, cview, cgroup, ltype, lwhen, lneed, larea, lsort, ldir })); }catch(e){}
 }
 function switchGame(id){
   if(id === G.id) return;
@@ -911,7 +1186,8 @@ function switchGame(id){
 function clearSearch(){ q = ""; $("q").value = ""; render(); }
 function showTab(t, k){
   tab = t;
-  if(k) kind = k;
+  if(t === "list" && k){ ltype = k; lwhen = lneed = larea = "all"; }
+  else if(k) kind = k;
   q = ""; $("q").value = "";
   saveView(); render();
 }
@@ -936,6 +1212,10 @@ document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => showTab(b
 document.querySelectorAll("#kinds [data-kind]").forEach(b => b.onclick = () => { kind = b.dataset.kind; saveView(); render(); });
 document.querySelectorAll("#cview [data-cview]").forEach(b => b.onclick = () => { cview = b.dataset.cview; saveView(); render(); });
 document.querySelectorAll("#cview [data-cgroup]").forEach(b => b.onclick = () => { cgroup = b.dataset.cgroup; saveView(); render(); });
+document.querySelectorAll("#lbar [data-ltype]").forEach(b => b.onclick = () => { ltype = b.dataset.ltype; saveView(); render(); });
+document.querySelectorAll("#lbar [data-lwhen]").forEach(b => b.onclick = () => { lwhen = b.dataset.lwhen; saveView(); render(); });
+$("lneed").onchange = () => { lneed = $("lneed").value; saveView(); render(); };
+$("larea").onchange = () => { larea = $("larea").value; saveView(); render(); };
 $("q").addEventListener("input", () => { q = $("q").value; render(); });
 $("q").addEventListener("keydown", e => { if(e.key === "Escape") clearSearch(); });
 window.addEventListener("hashchange", () => {

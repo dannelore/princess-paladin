@@ -439,6 +439,325 @@ return {
       ], done:"All ten done." }
   ],
 
+  /* ---- the Collectibles list ----
+     When each find can be had and what it takes, worked out from IGN's
+     level pages (Part 2 of each) and its character pages.
+     finds[level id] rows: [what, hint, needs, when]
+       what   cg / ch / cr / cs (a crest piece), stu (the student) or a token's slug
+       needs  tags joined with "+"; "" means nothing but your wand
+       when   s = on the story run, f = Free Play, h = between levels
+     The story run has whoever the film puts there and only the spells learnt
+     so far: Reducto comes after Dragons, the Time-Turner after Dementor's
+     Kiss, and Dark Magic, Griphook and the house disguises are Free Play.
+     IGN names the house of a crest piece in only two levels, so elsewhere
+     the pieces tick the house boxes in order.
+     needs{} covers Hogwarts and the extras by tick id, tokNeeds{} the tokens
+     outside the levels by slug. */
+  crestHouses: false,
+  tagNotes: {
+    "Hermione": "she does the light puzzles",
+    "Griphook": "he or another goblin opens the safes",
+    "Strength": "Hagrid, Fang, Krum or a Strength Potion",
+    "Dig": "Fang or Hermione's cat",
+    "Pet": "Scabbers or the cat, through the pipes",
+    "Aged": "Dumbledore or an Ageing Potion",
+    "Mandrake": "earmuffs on, carry the mandrake",
+    "Slytherin": "a Slytherin, or Polyjuice into one",
+    "Ravenclaw": "a Ravenclaw, or Polyjuice into one",
+    "Hufflepuff": "a Hufflepuff, or Polyjuice into one",
+    "Story finished": "after the last story level"
+  },
+  finds: {
+    y1l1: [
+      ["cg", "Inn: blast the tables and candles on the left, build the portraits, stack the benches to reach it.", "", "s"],
+      ["cs", "Diagon Alley: stand on the patch of light by a shop on the left and talk to the shopkeeper.", "", "s"],
+      ["ch", "Build the street sweeper from the cleaning barrel, then clean up the green muck where the cauldron blew.", "", "s"],
+      ["cr", "Gringotts: Reducto the lock on the back gate, then Hagrid pulls the handle on the left.", "Reducto+Strength", "f"],
+      ["stu", "Diagon Alley: one of you on a wooden table, the other lifts it; hop to the awning.", "", "s"],
+      ["mr-ollivander", "Gringotts, through the first door: Reducto the chest on the left.", "Reducto", "f"],
+      ["tom-the-innkeeper", "Gringotts, through the first door: Reducto the chest on the right.", "Reducto", "f"],
+      ["griphook", "Gringotts vaults: Reducto the chest just to the right.", "Reducto", "f"]
+    ],
+    y1l2: [
+      ["cg", "Hit all nine flower vases in the first corridor.", "", "s"],
+      ["ch", "Tug every lantern high on the hallway and bathroom walls.", "", "s"],
+      ["cr", "Reducto the valve of the fountain the troll smashes, ride the geyser up.", "Reducto", "f"],
+      ["cs", "Lift all three flopping fish back into the fountain.", "", "s"],
+      ["stu", "Last room: search the stalls the troll knocks open.", "", "s"],
+      ["ron-girl-disguise", "Light puzzle just right of the start.", "Hermione", "f"],
+      ["harry-hogwarts", "Right of the girls' bathroom door: Reducto the desk's lock, then hit the desk.", "Reducto", "f"],
+      ["madam-malkin", "Troll fight: Reducto the green bin lower left, hit it again, bounce up.", "Reducto", "f"]
+    ],
+    y1l3: [
+      ["cg", "Raise all the red-and-beige flags: two on the starting platform, three just right.", "", "s"],
+      ["ch", "Once the pet climbs the tubing, stack the fallen blocks and jump for the dangling piece.", "", "s"],
+      ["cr", "Up the block stairs: Reducto the back gate, knock out the pixies holding the chest.", "Reducto", "f"],
+      ["cs", "Past the barrier left of the ladder: Dark Magic the container.", "Dark Magic", "f"],
+      ["stu", "Up the block stairs: Reducto the iron bars left of the light puzzle.", "Reducto", "f"],
+      ["fred-quidditch", "Reducto the chest left of Scabbers' tubing.", "Reducto", "f"],
+      ["harry-girl-disguise", "By the second block staircase: send Scabbers under the platform.", "Pet", "s"],
+      ["marcus-flint", "Last part, before the planks: Dark Magic the crate on the left.", "Dark Magic", "f"]
+    ],
+    y1l4: [
+      ["cg", "First room: the light puzzle on the right.", "Hermione", "f"],
+      ["ch", "First room: lifted on the witch's book to the balcony, blast the bookshelf, Dark Magic the web.", "Dark Magic", "f"],
+      ["cr", "Hit all six silver vases: first room, its door, and the stairs to Dumbledore's door.", "", "s"],
+      ["cs", "Third area: hit the three spiderwebs on the wall.", "", "s"],
+      ["stu", "Second area: lift the face-down book by the window, build the clock on the wall, hit it.", "", "s"],
+      ["harry-pyjamas", "Where you start, on the right: blast the tube on its stand.", "", "s"],
+      ["filch", "Second area, past Filch: Griphook's safe on the back wall.", "Griphook", "f"],
+      ["neville-pyjamas", "Third area, before the mirror: Dark Magic the black box on the right.", "Dark Magic", "f"]
+    ],
+    y1l5: [
+      ["ch", "Hit the three yellow flowers.", "", "s"],
+      ["cs", "Dark Magic all ten black stones through the level.", "Dark Magic", "f"],
+      ["cg", "Once the lake drains, throw all six fish back in.", "", "s"],
+      ["cr", "Once the lake drains, Reducto the chest.", "Reducto", "f"],
+      ["stu", "Right at the start: blast the Devil's Snare.", "", "s"],
+      ["fang", "Fang digs up the patch of soil.", "Dig", "s"],
+      ["hagrid", "Second section: Reducto the chest.", "Reducto", "f"],
+      ["draco-hogwarts", "After the lake drains: Dark Magic the black ball.", "Dark Magic", "f"]
+    ],
+    y1l6: [
+      ["cg", "Second chamber: Lumos the vines off the chest, then Reducto it.", "Lumos+Reducto", "f"],
+      ["ch", "Flying keys: hit all ten blue keys (the knight's broom reaches the high ones).", "", "s"],
+      ["cr", "Chessboard: Reducto the chest in the back-left corner, ride the horse.", "Reducto", "f"],
+      ["cs", "Chessboard, lower right: Dark Magic the black blocks.", "Dark Magic", "f"],
+      ["stu", "Keys room: broom up to the upper-right ledge, Lumos the plants.", "Lumos", "s"],
+      ["harry-slytherin-disguise", "Below the keys room, on the right: Reducto the chest.", "Reducto", "f"],
+      ["professor-quirrell-voldemort", "Dark Magic the chess piece lying before the board.", "Dark Magic", "f"],
+      ["ron-cardigan", "Far right of the chessboard: Dark Magic the black piece.", "Dark Magic", "f"]
+    ],
+    y2l1: [
+      ["cg", "Front yard: lift and spin every gnome, then fling it.", "", "s"],
+      ["ch", "Build the pumpkin car, pull up the seven giant carrots, launch them.", "", "s"],
+      ["cr", "Borgin's: blast the fangs off the big chest on the left, jump in, Dark Magic the boulder.", "Dark Magic", "f"],
+      ["cs", "Knockturn Alley: stairs from the cart's boards, Dark Magic the door.", "Dark Magic", "f"],
+      ["stu", "Magic shop, straight to the left: Reducto the locked chest.", "Reducto", "f"],
+      ["george-weasley", "Yard, behind the basketball hoop: dig.", "Dig", "f"],
+      ["arthur-weasley", "Magic shop, right side: Dark Magic the cabinet.", "Dark Magic", "f"],
+      ["harry-sweater", "Alley near the end, past the archway: open the chest.", "", "s"]
+    ],
+    y2l2: [
+      ["cg", "Raise all four flags: two by the start, two along the stands.", "", "s"],
+      ["ch", "Hit every brown barrel with flags along the stands.", "", "s"],
+      ["cr", "Far end: hang the scroll mural and wave as a Slytherin, then wave at the mural by Dobby's barrel.", "Slytherin", "f"],
+      ["cs", "Infirmary's back room: Griphook's safe on the right.", "Griphook", "f"],
+      ["stu", "Locker ledge: drop to the front, Lumos the vines, Reducto the chest.", "Lumos+Reducto", "f"],
+      ["draco-quidditch", "Along the stands past the Lumos snitch: Dark Magic the black crate.", "Dark Magic", "f"],
+      ["dobby", "Infirmary: bounce off the bed left of Harry's.", "", "s"],
+      ["madam-pomfrey", "Infirmary's back room: Dark Magic the box right of the light puzzle, then hit it.", "Dark Magic", "f"]
+    ],
+    y2l3: [
+      ["cg", "First room: pull the lever, ride the plunger over all six green puddles.", "", "s"],
+      ["ch", "Outside the common room: lift the three fish back into the water.", "", "s"],
+      ["cr", "Just below the common room entrance: Dark Magic the boulder.", "Dark Magic", "f"],
+      ["cs", "Common room: tug all six lamps on the walls.", "", "s"],
+      ["stu", "Common room: send the broom up the chimney, build the painting, wave at it.", "", "s"],
+      ["vincent-crabbe", "First room, right: Reducto the metal signs.", "Reducto", "f"],
+      ["gregory-goyle", "Common room, right of the left fireplace: Dark Magic the chest.", "Dark Magic", "f"],
+      ["ron-slytherin-disguise", "Common room, the right-hand room: Reducto the chest in the back corner.", "Reducto", "f"]
+    ],
+    y2l4: [
+      ["cg", "Start room: Reducto the chest back left, ride the plunger over six puddles.", "Reducto", "f"],
+      ["ch", "Long hallway: hit all six suits of armour, upper and lower paths.", "", "s"],
+      ["cr", "Third part, bottom left: Reducto the chest.", "Reducto", "f"],
+      ["cs", "Third part, the moving-stairs hallway: hit all three music boxes.", "", "s"],
+      ["stu", "Second part: the light puzzle far right gives a key for the white-tiled cabinet far left.", "Hermione", "f"],
+      ["moaning-myrtle", "Start room, right: Dark Magic the black locker.", "Dark Magic", "f"],
+      ["vocalist", "Third part, by where you arrive: Griphook's safe.", "Griphook", "f"],
+      ["professor-vector", "Third part: Lumos the pieces off the ledge, springboard up to Griphook's safe.", "Lumos+Griphook", "f"]
+    ],
+    y2l5: [
+      ["cg", "Tug ten groups of mushrooms.", "", "s"],
+      ["ch", "Over the lake: build the ramp, Reducto the grating, ride a toad through every vine gate.", "Reducto", "f"],
+      ["cr", "Spider fight, lower left: Dark Magic the black boulder.", "Dark Magic", "f"],
+      ["cs", "Fleeing the spider: run over all five beehives (one is behind you after the cliff).", "", "s"],
+      ["stu", "Spider fight, right side: blast them free.", "", "s"],
+      ["professor-sinistra", "Past the pond you fly over, on the right: Dark Magic the black chest.", "Dark Magic", "f"],
+      ["ron-sweater", "Across the lake: shoot down the gremlins, climb the ladder to the ledge.", "", "s"],
+      ["lucius-malfoy", "Spider fight, by the student: Reducto the chest. Lucius brings Dark Magic.", "Reducto", "f"]
+    ],
+    y2l6: [
+      ["cg", "Tunnel after the bathroom: build all four skeletons.", "", "s"],
+      ["ch", "Second part: dig every soft patch.", "Dig", "f"],
+      ["cr", "Basilisk fight, lower left: Reducto the lock on the wall.", "Reducto", "f"],
+      ["cs", "Basilisk fight: build and play all three instruments.", "", "s"],
+      ["stu", "Bathroom: Lumos the vines on a stall door.", "Lumos", "s"],
+      ["gilderoy-lockhart", "Tunnel, left: Lumos the vines, Dark Magic the left chest.", "Lumos+Dark Magic", "f"],
+      ["wizard-green", "Tunnel, left: Lumos the vines, Dark Magic the right chest.", "Lumos+Dark Magic", "f"],
+      ["tom-riddle", "Basilisk down to one heart: Griphook's safe, back right.", "Griphook", "f"]
+    ],
+    y3l1: [
+      ["cg", "Platform: break all five beige boxes with red lids.", "", "s"],
+      ["ch", "Train roof by the coal tender: the cat digs up a box.", "Dig", "s"],
+      ["cr", "Dark train car: blast all five Slytherin chests.", "", "s"],
+      ["cs", "Dark train car: magic the rubble into steps, jump for the piece up left.", "", "s"],
+      ["stu", "Train car by the treat trolley: Dark Magic the lock.", "Dark Magic", "f"],
+      ["stan-shunpike", "Platform, by a bench: Dark Magic the cargo chest.", "Dark Magic", "f"],
+      ["ernie-prang", "Far right of the platform: Dark Magic the black chest.", "Dark Magic", "f"],
+      ["trolley-witch", "On the train by the food trolley: Dark Magic the black device.", "Dark Magic", "f"]
+    ],
+    y3l2: [
+      ["cg", "Cave at the start: blast all ten spiderwebs.", "", "s"],
+      ["ch", "Street: hit the three owls, build the snowman, blast it.", "", "s"],
+      ["cr", "Behind the melted snowman: the cat digs a snowball; bowl the pins.", "Dig", "s"],
+      ["cs", "After the giant snowball rolls: pull the lever at the bottom of the hill.", "Strength", "f"],
+      ["stu", "After the snowball fight, far left: blast the snowman.", "", "s"],
+      ["crabbe-sweater", "Cave, past the torches: Dark Magic the black boulder.", "Dark Magic", "f"],
+      ["goyle-sweater", "In the shop: Reducto the cabinet, then shake it.", "Reducto", "f"],
+      ["draco-sweater", "By the giant snowball: chase the man in red to the snake basket, then hit it.", "", "s"]
+    ],
+    y3l3: [
+      ["cg", "Hit all five gold suits of armour.", "", "s"],
+      ["ch", "Big room: Strength Potion, lever, boulders on the columns; Dark Magic the black one.", "Dark Magic", "f"],
+      ["cr", "On the wall where Filch walks: Dark Magic the black boards on a gate.", "Dark Magic", "f"],
+      ["cs", "Past Filch's hallway: stand before the portrait as a Slytherin.", "Slytherin", "f"],
+      ["stu", "Up the plant ledges by Filch's wall: blast the wooden shutters.", "", "s"],
+      ["george-sweater", "Room of double doors: the light puzzle, then ride the bench up.", "Hermione", "s"],
+      ["the-grey-lady", "Through the shutters by Filch's wall, head left.", "", "s"],
+      ["fred-sweater", "Room off Filch's wall, hidden behind the table with the ingredient.", "", "s"]
+    ],
+    y3l4: [
+      ["cg", "Start: dig the soft spot on the left, Dark Magic the chest.", "Dig+Dark Magic", "f"],
+      ["ch", "Cave after the willow: hit all five yellow flowers.", "", "s"],
+      ["cr", "Forest ledge: Dark Magic all five black rocks.", "Dark Magic", "f"],
+      ["cs", "Forest: Reducto the cabinet for earmuffs, carry the mandrake to the dug-up glass jar.", "Reducto+Dig", "f"],
+      ["stu", "High ledge near the end: blast the web.", "", "s"],
+      ["witch-grey", "Start: dig the soft spot on the right, Dark Magic the chest.", "Dig+Dark Magic", "f"],
+      ["peter-pettigrew", "Dusty room, left recess: Dark Magic the safe.", "Dark Magic", "f"],
+      ["hermione-red-hooded-top", "Forest, by the vines on the right: Reducto the chest.", "Reducto", "f"]
+    ],
+    y3l5: [
+      ["cg", "Pumpkin patch, left: Reducto the silver birdcage.", "Reducto", "f"],
+      ["ch", "Fill the pond with the raincloud, then ride the toad through every vine gate in time.", "", "s"],
+      ["cr", "Above the pond: Lumos the phonograph down, rebuild it, play both records (one is dug up).", "Lumos+Dig", "s"],
+      ["cs", "Frozen lake, top-right ledge: Dark Magic the middle boulder.", "Dark Magic", "f"],
+      ["stu", "Second area, left bank: clear the hornets, blast the student.", "", "s"],
+      ["professor-lupin", "Up past the pond by a red toadstool: Reducto the chest.", "Reducto", "f"],
+      ["cornelius-fudge", "Frozen lake, far right: Reducto the ice, Harry talks to the snake.", "Reducto+Parseltongue", "f"],
+      ["macnair", "Frozen lake, top-right ledge: Dark Magic the right-hand boulder.", "Dark Magic", "f"]
+    ],
+    y3l6: [
+      ["cg", "Castle ledge: hit all five lanterns (lift the frozen ones free first).", "", "s"],
+      ["ch", "Second part, far side of the pit: Griphook's safe.", "Griphook", "f"],
+      ["cr", "Tower: hit all six silver gargoyles.", "", "s"],
+      ["cs", "Down the ladder: lift the bird statue to the bar, hop in the broken window.", "", "s"],
+      ["stu", "After the ice pick: Reducto the door's lock, blast the Dementor.", "Reducto", "f"],
+      ["james-potter-ghost", "Through the same Reducto door as the student.", "Reducto", "f"],
+      ["lily-potter-ghost", "Start of the second part: Reducto the chest.", "Reducto", "f"],
+      ["sirius-black", "Through the broken window, left: Dark Magic the safe.", "Dark Magic", "f"]
+    ],
+    y4l1: [
+      ["cg", "Douse every bonfire with water from the buckets.", "", "s"],
+      ["ch", "First area, upper right: Dark Magic the black wall of a tent.", "Dark Magic", "f"],
+      ["cr", "Second area: free all five trapped wizards.", "", "s"],
+      ["cs", "Second area: Reducto the sparkling rubble, dig, talk to the painting as a Ravenclaw.", "Reducto+Dig+Ravenclaw", "f"],
+      ["stu", "Once Arthur is free, lower left: blast the barred cart.", "", "s"],
+      ["death-eater", "First area, near the cauldron: Dark Magic the black boulder.", "Dark Magic", "f"],
+      ["ginny-hooded-top", "Second area, past the fire springboard: break up the crates and rubble.", "", "s"],
+      ["barty-crouch-junior", "Far right: douse the coals with the barrel, then Reducto the chest.", "Reducto", "f"]
+    ],
+    y4l2: [
+      ["cg", "Hit all nine lanterns through the first part.", "", "s"],
+      ["ch", "Once a dragon is asleep, hit the yellow xylophone bar five times.", "", "s"],
+      ["cr", "Third dragon: Dark Magic the hanging skeleton, fish from its plank.", "Dark Magic", "f"],
+      ["cs", "End of the first part: Reducto both locks on the beige crate, build it.", "Reducto", "f"],
+      ["stu", "Second part, right of the walkway: Griphook's safe.", "Griphook", "f"],
+      ["durmstrang-student", "After the second dragon, lower right: Dark Magic the black cabinet.", "Dark Magic", "f"],
+      ["cedric-sweater", "Past the third dragon, at the foot of the steps: Griphook's chest.", "Griphook", "f"],
+      ["dragon-handler", "Second part, on the left: Reducto the chest.", "Reducto", "f"]
+    ],
+    y4l3: [
+      ["cg", "First area: Dark Magic three black rock formations.", "Dark Magic", "f"],
+      ["ch", "Dark Magic all three golden rocks.", "Dark Magic", "f"],
+      ["cr", "High ledge: make three blocks (one dug up) and set them red, blue, green.", "Dig", "f"],
+      ["cs", "Running from the dragon at the end: keep left along the tower.", "", "s"],
+      ["stu", "Rampart chase: Reducto the cupboard lock on the right.", "Reducto", "s"],
+      ["cedric-dragon-task", "Start, to the right: pour the barrel on the fire.", "", "s"],
+      ["harry-dragon-task", "Past the wall the dragon breaks: Dark Magic the black rock.", "Dark Magic", "f"],
+      ["fleur-dragon-task", "Rampart chase: duck right inside the building.", "", "s"]
+    ],
+    y4l4: [
+      ["cg", "Hit the box by the start and the three along the lower left wall.", "", "s"],
+      ["ch", "Tug all three torches in the first room.", "", "s"],
+      ["cr", "Blast the sinks by the tank, then pull the handle that falls.", "Strength", "f"],
+      ["cs", "Second part, upper right: the light puzzle.", "Hermione", "f"],
+      ["stu", "Start room, lower right: Dark Magic the black cabinet.", "Dark Magic", "f"],
+      ["moaning-myrtle-swimsuit", "Right of the start: Dark Magic the black cabinet.", "Dark Magic", "f"],
+      ["cedric-diggory", "Start room: blast the spook out of the brown chest.", "", "s"],
+      ["fleur-lake-task", "Second part, at the bottom: Reducto the chest.", "Reducto", "s"]
+    ],
+    y4l5: [
+      ["cg", "Blast all six bubble-headed fish (the last two lift the boulder).", "", "s"],
+      ["ch", "Blast all nine little clams hidden in the weed.", "", "s"],
+      ["cr", "Second part, on the sea floor: Dark Magic the black chest.", "Dark Magic", "f"],
+      ["cs", "Second part: blast the squid's eye, Lumos through its ink.", "Lumos", "s"],
+      ["stu", "Past the second warp: lift both oars, then the sunken rowboat.", "", "s"],
+      ["harry-lake-task", "First tunnel to the front, then left: blast the chest under the rocks.", "", "s"],
+      ["guitarist", "Second part: down at the seaweed, left against the bank.", "", "s"],
+      ["krum-shark", "Third part: blast the back shelf before you take the teleport.", "", "s"]
+    ],
+    y4l6: [
+      ["cg", "Sliding gates: Dark Magic the black wall, dig at the end of the path.", "Dark Magic+Dig", "f"],
+      ["ch", "Lumos all five attacking vines in the maze.", "Lumos", "s"],
+      ["cr", "Before the last crank gate: Dark Magic the black wall, take the warp.", "Dark Magic", "f"],
+      ["cs", "Voldemort fight: lift all three skeletons off the beds.", "", "s"],
+      ["stu", "Second maze, lower right dead end: Lumos the vines.", "Lumos", "s"],
+      ["cedric-maze-task", "Blast all eight drooping yellow flowers in the maze.", "", "s"],
+      ["fleur-maze-task", "Past the first four gates, the opening on the left: blast the spook.", "", "s"],
+      ["viktor-lake-task", "Black patch before the last gate: Dark Magic it, follow the path, dig.", "Dark Magic+Dig", "f"]
+    ]
+  },
+  needs: {
+    "g-gry-chest": "Time-Turner",
+    "s-huff-mandrake": "Mandrake", "s-huff-plant": "Hufflepuff", "g-huff-cake": "Hufflepuff+Reducto", "r-christmas": "Hufflepuff+Mandrake",
+    "g-raven-books": "Reducto+Riddikulus+Ravenclaw", "s-raven-chain": "Reducto+Riddikulus+Ravenclaw", "r-crest-detect": "Reducto+Riddikulus+Ravenclaw",
+    "s-slyth-shelf": "Slytherin", "g-slyth-pool": "Slytherin", "r-score-x4": "Slytherin",
+    "g-stairs-rubbish": "Reducto",
+    "g-dumbledore-chest": "Story finished", "r-invincible": "Story finished",
+    "s-restroom-stall": "Reducto", "g-restroom-maze": "Reducto", "r-score-x8": "Reducto",
+    "s-library-mandrake": "Dig+Mandrake",
+    "g-classfoyer-h": "Reducto+Pet",
+    "s-charms1-vines": "Griphook+Lumos", "g-charms1-claws": "Griphook+Lumos", "r-token-detect": "Griphook+Parseltongue+Dark Magic",
+    "s-charms2-web": "Reducto", "g-charms2-dragon": "Reducto", "r-extra-hearts": "Reducto+Dark Magic",
+    "s-dada-secret": "Reducto", "r-regen-hearts": "Reducto", "r-fast-magic": "Dark Magic",
+    "r-score-x10": "Hufflepuff+Hermione+Griphook", "g-potions-light": "Hufflepuff+Hermione+Griphook+Aged",
+    "g-transfig-planks": "Reducto",
+    "g-court-broom": "Dark Magic",
+    "s-pendulum-web": "Reducto", "s-pendulum-snake": "Reducto+Parseltongue+Time-Turner", "g-pendulum-gear": "Reducto",
+    "g-pendulum-clock": "Reducto+Time-Turner", "r-score-x2": "Reducto",
+    "s-owlery-feeder": "Time-Turner", "g-owlery-boxes": "Time-Turner", "r-gb-detect": "Time-Turner",
+    "g-flying-rings": "Reducto",
+    "r-mandrake": "Mandrake",
+    "s-forest-vines": "Lumos",
+    "s-pumpkin-past": "Time-Turner", "g-pumpkin-egg": "Time-Turner+Dig+Strength",
+    "s-quid-chest": "Dig+Time-Turner", "g-quid-conduct": "Dig+Time-Turner", "r-stud-magnet": "Dig+Time-Turner",
+    "d-borgin": "Reducto",
+    "b4": "Pet", "b5": "Ravenclaw", "b7": "Patronus"
+  },
+  tokNeeds: {
+    "harry-blue-shirt": "Hufflepuff", "harry-quidditch": "Dig",
+    "hermione-hogwarts": "Time-Turner", "hermione-blue-top": "Dark Magic", "hermione-cat": "Hermione",
+    "professor-dumbledore": "Dark Magic+Story finished", "professor-dumbledore-grey": "Story finished",
+    "professor-mcgonagall": "Reducto", "professor-flitwick": "Griphook", "mad-eye-moody": "Reducto",
+    "madam-hooch": "Reducto", "gilderoy-lockhart-green-jacket": "Time-Turner+Reducto", "madam-pince": "Reducto",
+    "professor-sprout": "Mandrake", "professor-trelawney": "Griphook", "professor-binns": "Story finished",
+    "seamus-finnegan": "Time-Turner", "fred-weasley": "Reducto", "neville-longbottom": "Mandrake",
+    "george-quidditch": "Dig+Time-Turner", "ginny-weasley": "Dark Magic", "parvati-patil": "Hermione",
+    "dean-thomas": "Time-Turner", "lee-jordan": "Mandrake", "alicia-spinnet": "Hermione",
+    "millicent-bulstrode": "Dark Magic", "slytherin-prefect": "Dark Magic", "slytherin-boy": "Slytherin+Reducto",
+    "slytherin-girl": "Slytherin", "padma-ballgown": "Reducto+Riddikulus+Ravenclaw", "penelope-clearwater": "Reducto+Riddikulus",
+    "ernie-macmillan": "Mandrake", "hufflepuff-prefect": "Reducto", "hufflepuff-boy": "Mandrake",
+    "hufflepuff-girl": "Hufflepuff+Mandrake", "lord-voldemort": "All 200 Gold Bricks", "the-fat-friar": "Hufflepuff",
+    "nearly-headless-nick": "Story finished", "amos-diggory": "Reducto", "barty-crouch-senior": "Time-Turner",
+    "doris-crockford": "Reducto", "wizard-red": "Dark Magic", "witch-white": "Dark Magic",
+    "madam-rosmerta": "Time-Turner", "rita-skeeter": "Reducto+Strength", "shifty-wizard": "Reducto",
+    "fleur-delacour": "Reducto", "viktor-krum": "Dark Magic", "viktor-dragon-task": "Reducto",
+    "gabrielle-delacour": "Reducto+Riddikulus+Ravenclaw", "vernon-dursley": "Parseltongue",
+    "petunia-dursley": "Time-Turner+Dig", "milkman": "Time-Turner"
+  },
+
   /* trophies (IGN's list, from the PS3 / Xbox 360 game). `track` names a
      count the page works out from the other ticks, so a trophy shows how
      close it is. Tick the trophy itself when it pops. */
