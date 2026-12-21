@@ -494,6 +494,324 @@ return {
       ], done:"All fourteen done." }
   ],
 
+  /* ---- the Collectibles list ----
+     When each find can be had and what it takes, from IGN's crest, student,
+     brick and character pages. Same shape as in data-1-4.js:
+     finds[level id] rows: [what, hint, needs, when]
+       what   cg / ch / cr / cs (that house's crest), stu (the student; ""
+              as the hint uses the level's own stu) or a token's slug
+       needs  tags joined with "+"; "" means nothing but your wand
+       when   s = on the story run, f = Free Play, h = between levels
+     The story run only has the spells learnt so far: Focus and Diffindo by
+     Kreacher Discomforts, Weasley Boxes and Spectrespecs by Just Desserts,
+     Aguamenti by A Not So Merry Christmas, Reducto by Love Hurts and
+     Apparition by Felix Felicis. Dark Magic, keys, strong handles, digging,
+     pets and Arthur's mending are Free Play, bar a level that hands you one.
+     needs{} covers Free Roam and the extras by tick id, tokNeeds{} the
+     tokens outside the levels by slug. */
+  crestHouses: true,
+  tagNotes: {
+    "Key": "Griphook or another key holder opens the vaults",
+    "Strength": "a strong character for the orange handles",
+    "Dig": "a pet or a shovel on the dig spots",
+    "Pet": "send a pet through the tube",
+    "Fix-it": "Arthur Weasley mends it",
+    "Weasley Box": "Sticky Trainers, fireworks and the rest",
+    "Spectrespecs": "from a Quibbler dispenser: shows the invisible bricks",
+    "Hermione's bag": "the pink pad: Hermione pulls something out",
+    "Deluminator": "carry a lamp's light to another lamp",
+    "Lupin": "Lupin digs and turns werewolf",
+    "Fudge": "as the Minister for Magic",
+    "Ravenclaw": "a Ravenclaw at the portrait"
+  },
+  finds: {
+    y5l1: [
+      ["cg", "Park outside Grimmauld Place: mend the car, drive over all five piles of rubbish.", "Fix-it", "f"],
+      ["ch", "Playground: knock down the sandcastle, dig, then Sticky Trainers up the play structure.", "Dig+Weasley Box", "f"],
+      ["cr", "Broom flight down the river: hit all five buoys.", "", "s"],
+      ["cs", "Park: Diffindo the red wall, build the lawnmower, mow five patches.", "Diffindo", "f"],
+      ["stu", "", "Dark Magic", "f"],
+      ["arthur-suit", "End of the level: Dark Magic the black lift.", "Dark Magic", "f"],
+      ["elphias-doge", "Outside Grimmauld Place: fill the water tank.", "Aguamenti", "f"],
+      ["dudley-grey-top", "Playground: put the strong handle on the carousel and pull it.", "Strength", "s"]
+    ],
+    y5l2: [
+      ["cg", "Hog's Head: Reducto into the flooded basement, strong handle, Spectrespecs tank, drain it, pet up the tube, turn the dials.", "Reducto+Strength+Spectrespecs+Pet", "f"],
+      ["ch", "Drained basement: Weasley Box fireworks open the grate on the left, Aguamenti the fire.", "Reducto+Weasley Box+Aguamenti", "f"],
+      ["cr", "Village: Apparate from the spot by Neville's shovel, shoot all six targets.", "Apparition", "f"],
+      ["cs", "Outside Madam Puddifoot's: Focus on her.", "Focus", "f"],
+      ["stu", "", "Reducto+Dark Magic", "f"],
+      ["hermione-scarf", "Outside the Hog's Head: Sticky Trainers, a pet digs out the wall, walk up it.", "Weasley Box+Pet", "f"],
+      ["neville-winter", "Behind the dragon hutches: Spectrespecs, build the snowman.", "Spectrespecs", "f"],
+      ["cho-winter", "Hog's Head: Reducto the door, downstairs ride the wheelchair along the studs.", "Reducto", "f"]
+    ],
+    y5l3: [
+      ["cg", "Room of Requirement: Reducto all six silver objects.", "Reducto", "f"],
+      ["ch", "King's Cross: Dark Magic and magic the luggage onto a trolley.", "Dark Magic", "f"],
+      ["cr", "Ministry corridor: hit the five wall brackets as the Minister.", "Fudge", "f"],
+      ["cs", "First memory, the park: smash the carousel and benches, build a digger, dig under the slide, open the box.", "", "s"],
+      ["stu", "", "Aguamenti", "f"],
+      ["snape-underwear", "King's Cross: Sticky Trainers, the grate on the left is raised, walk up the wall.", "Weasley Box", "f"],
+      ["molly-apron", "Reducto the cabinets by Mrs Weasley, then the strong handle.", "Reducto+Strength", "f"],
+      ["dudley-s-gang-member", "Park: jump on the trampoline.", "", "s"]
+    ],
+    y5l4: [
+      ["cg", "Strong handle outside the kitchen, dumbwaiter up to Buckbeak, give him a chicken leg.", "Strength", "f"],
+      ["ch", "Family tree room: move the flower pot, dig, Reducto the panel, Diffindo the red wall, magic the middle key.", "Dig+Reducto+Diffindo", "f"],
+      ["cr", "Magic all three purple walls: foot of the stairs, above the rune cabinet, by the grandfather clock.", "", "s"],
+      ["cs", "Reducto the first-floor padlock, Dark Magic the chest under the stairs for the ladle, Diffindo, then the snake puzzle.", "Reducto+Dark Magic+Diffindo+Parseltongue", "f"],
+      ["stu", "", "Reducto", "f"],
+      ["kreacher", "Dark Magic the black cabinet by Mrs Black's portrait twice.", "Dark Magic", "f"],
+      ["arthur-weasley", "Kitchen: hit every red and green decoration.", "", "s"],
+      ["sirius-black", "Family tree room: fill the tank.", "Aguamenti", "f"]
+    ],
+    y5l5: [
+      ["cg", "Umbridge's office: open the vault.", "Key", "f"],
+      ["ch", "Forbidden Forest: Reducto the padlocked chest.", "Reducto", "f"],
+      ["cr", "While Umbridge fights the centaurs: magic the green plant, Aguamenti the dry flower, hit the purple one.", "Aguamenti", "f"],
+      ["cs", "Before the purple flower over the second barrier: Hermione's bag ride.", "Hermione's bag", "f"],
+      ["stu", "", "Weasley Box", "f"],
+      ["neville-longbottom", "Pull the strong handle next to sleeping Grawp.", "Strength", "f"],
+      ["professor-umbridge", "Dark Magic the cuckoo clock, then hit it.", "Dark Magic", "f"],
+      ["emmeline-vance", "Forest, behind the Weasley Box: water the five flowers, then smash them.", "Aguamenti", "f"]
+    ],
+    y5l6: [
+      ["cg", "Running from the falling shelves: break the five prophecies on the floor.", "", "s"],
+      ["ch", "Room where the Death Eaters attack your friends: Dark Magic every rock.", "Dark Magic", "f"],
+      ["cr", "Dragon at the end: put out ten of the small fires.", "Aguamenti", "f"],
+      ["cs", "Break five prophecies on stands through the level (the first is right behind you).", "", "s"],
+      ["stu", "", "Dig", "f"],
+      ["hermione-jumper", "First safe spot after the shelves: Aguamenti the device, then shake it.", "Aguamenti", "f"],
+      ["lucius-death-eater", "Same safe spot: build the prophecy, Dark Magic it.", "Dark Magic", "f"],
+      ["fudge-wizengamot", "After the dragon: grab it by the fountain.", "", "s"]
+    ],
+    y6l1: [
+      ["cg", "Past the Apparition point: mend the mower, mow five patches.", "Apparition+Fix-it", "f"],
+      ["ch", "Wheezes: Dark Magic the black rocket, Sticky Trainers, Apparate, Diffindo, ride the space hopper.", "Dark Magic+Weasley Box+Apparition+Diffindo", "f"],
+      ["cr", "Dark Magic into the alley right of Slughorn's, Spectrespecs cement mixer, shears for the two hedges.", "Dark Magic+Spectrespecs", "f"],
+      ["cs", "Dark Magic into Slughorn's bathroom, fill the tub.", "Dark Magic+Aguamenti", "f"],
+      ["stu", "", "Weasley Box+Apparition+Diffindo", "f"],
+      ["dumbledore-cursed", "Dark Magic into Slughorn's bathroom, pop the bubbles, build the cistern, flush.", "Dark Magic", "f"],
+      ["slughorn-pyjamas", "Street: smash the five gnomes.", "", "s"],
+      ["milkman", "Slughorn's garden: Hermione's bag plant, hit it till it flowers.", "Hermione's bag", "f"]
+    ],
+    y6l2: [
+      ["cg", "Three Broomsticks: three mugs onto a table (shake the keg, behind a panel upstairs, behind bricks by the bar).", "", "s"],
+      ["ch", "Slughorn's party: Dark Magic the balcony door, hit the five lights.", "Dark Magic", "f"],
+      ["cr", "Upstairs right-hand room: Deluminator melts the bricks, Hermione's bag broom knocks it down the chimney.", "Deluminator+Hermione's bag", "f"],
+      ["cs", "Slughorn's office: strong handle by the portrait, give the man his black hat.", "Strength", "f"],
+      ["stu", "", "Dark Magic", "f"],
+      ["harry-christmas", "Party: Dark Magic the balcony doors, Hermione's bag anvil on the curtain, Spectrespecs portrait.", "Dark Magic+Hermione's bag+Spectrespecs", "f"],
+      ["cormac-suit", "Three Broomsticks: put the fire out.", "Aguamenti", "f"],
+      ["madam-rosmerta", "Upstairs at the Three Broomsticks: Dark Magic the door, jump on the couch.", "Dark Magic", "f"]
+    ],
+    y6l3: [
+      ["cg", "Dig up the Quibbler dispenser, Spectrespecs bricks drain the puddle, Apparate, Lumos, open the vault.", "Dig+Spectrespecs+Apparition+Key", "f"],
+      ["ch", "Garden: dig up the pet tube piece, mend it, a pet knocks out the ball, shoot the hoop.", "Dig+Pet", "f"],
+      ["cr", "Mr Weasley's shed at the start: hit all four rubber ducks.", "", "s"],
+      ["cs", "Same shed: Dark Magic the TV, turn the dial to a Death Eater.", "Dark Magic", "f"],
+      ["stu", "", "Fix-it", "f"],
+      ["molly-weasley", "Lupin digs a strong handle for the shed, his werewolf finds a Quibbler dispenser, Spectrespecs mangle.", "Lupin+Strength+Spectrespecs", "f"],
+      ["bill-weasley-wedding", "Deluminator light from the door lamp to the garden lamp, smash the flowers, ride the air.", "Deluminator", "f"],
+      ["tonks-pink-coat", "Weasleys' yard: dig out the half-buried box.", "Dig", "f"]
+    ],
+    y6l4: [
+      ["cg", "Room of Requirement: fix three cabinets (after the strong handle, after the Weasley Box swamp, near the end).", "Strength+Weasley Box", "f"],
+      ["ch", "Bathroom: strong handle by the sinks, jump in the stream.", "Strength", "f"],
+      ["cr", "Slughorn's office: Reducto the silver handle, open the vault.", "Reducto+Key", "f"],
+      ["cs", "Room of Requirement portrait: Dark Magic the harp.", "Dark Magic", "f"],
+      ["stu", "", "Dark Magic", "f"],
+      ["professor-slughorn", "Strong handle on the piano, build the skeleton pianist.", "Strength", "f"],
+      ["ginny-weasley", "Once the potion is out: put out the fire, dig the ashes.", "Aguamenti+Dig", "f"],
+      ["draco-suit", "Behind the stalls: Dark Magic the cart, Deluminator lamp to the sinks.", "Dark Magic+Deluminator", "f"]
+    ],
+    y6l5: [
+      ["cg", "Grow all five plants in yellow pots.", "Aguamenti", "s"],
+      ["ch", "Dark Magic three plants: by the dig spot, by Aragog, by the spider ingredient.", "Dark Magic", "f"],
+      ["cr", "By the spider ingredient: Dark Magic the black rocks, dig, build the scarecrow.", "Dark Magic+Dig", "f"],
+      ["cs", "Left greenhouse: open the vault.", "Key", "f"],
+      ["stu", "", "Weasley Box", "s"],
+      ["professor-sprout", "Left greenhouse: Reducto the Quibbler dispenser, Spectrespecs structure outside, knock its supports out.", "Reducto+Spectrespecs", "s"],
+      ["hagrid", "Dark Magic the red-and-black rocks, Hermione's bag, smash the box of fruit.", "Dark Magic+Hermione's bag", "f"],
+      ["fang", "Hit the mole four times.", "", "s"]
+    ],
+    y6l6: [
+      ["cg", "Second cavern: hit the five dark crystals.", "", "s"],
+      ["ch", "Hogwarts under attack: Deluminator light from the toppled lamp to the one before Snape and Bellatrix, hit the barrel.", "Deluminator", "f"],
+      ["cr", "First island: Hermione's bag, empty what comes out into the water.", "Hermione's bag", "f"],
+      ["cs", "Second cavern: strong handle on the big snake.", "Strength", "f"],
+      ["stu", "", "", "s"],
+      ["professor-dumbledore", "Dark Magic the red-and-black thing near the start.", "Dark Magic", "f"],
+      ["hagrid-wedding", "Strong handle by Hagrid's hut.", "Strength", "f"],
+      ["tom-riddle-orphanage", "Island: Dark Magic the three black rocks.", "Dark Magic", "f"]
+    ],
+    y7al1: [
+      ["cg", "Dursleys' house: fix the three portraits (behind a door, on the floor, in the sunroom).", "", "s"],
+      ["ch", "Wedding: after each fire, build the bird coop and let the bird out (three).", "", "s"],
+      ["cr", "Backyard: Lumos the shed, build the wheelchair, run over the three hose valves.", "Lumos", "s"],
+      ["cs", "Front yard: smash a fountain, dig up a gnome, put it with the other two.", "Dig", "f"],
+      ["stu", "", "Lumos", "s"],
+      ["hermione-red-dress", "After the attack: pull the handle at the very back of the tent.", "Strength", "f"],
+      ["ron-wedding", "Smash the presents by the Weasley Box, Apparate, Spectrespecs instrument.", "Apparition+Spectrespecs", "s"],
+      ["mad-eye-moody", "Dark Magic the garage, fill the device, jump on the plunger.", "Dark Magic+Aguamenti", "f"]
+    ],
+    y7al2: [
+      ["cg", "Start, to the left: strong handle behind the rune cabinet, hit all five ducks.", "Strength", "f"],
+      ["ch", "At the lifts: Dark Magic the chest, hit the scroll.", "Dark Magic", "f"],
+      ["cr", "Umbridge's office: open the vault.", "Key", "f"],
+      ["cs", "Dementor chase from the courtroom: grab it from behind the statue before they catch you.", "", "s"],
+      ["stu", "", "Dark Magic", "f"],
+      ["harry-albert-runcorn", "Start, to the left: open the rune cabinet.", "Rune cabinet", "f"],
+      ["hermione-mafalda", "Dark Magic the lift with the red-and-black lock.", "Dark Magic", "f"],
+      ["ron-reg-cattermole", "Light the three lamps at the start.", "", "s"]
+    ],
+    y7al3: [
+      ["cg", "Spectrespecs from the church, dig in the new area, build the monument.", "Spectrespecs+Dig", "f"],
+      ["ch", "Put flowers on all five graves.", "", "s"],
+      ["cr", "Deluminator light to the lamp by the red wall, Hermione's bag record player, wind it up.", "Deluminator+Hermione's bag", "f"],
+      ["cs", "Bathilda's house: Dark Magic the door, bin all three plates of rotten meat.", "Dark Magic", "f"],
+      ["stu", "", "Dark Magic", "f"],
+      ["harry-godric-s-hollow", "Bathilda's house: shoot the four spiders from a distance.", "", "s"],
+      ["bathilda-snake", "Dark Magic the door, then magic the white disc in the kitchen.", "Dark Magic", "f"],
+      ["lily-potter", "Weasley Box fireworks by the church open the gates; hit the statue.", "Weasley Box", "s"]
+    ],
+    y7al4: [
+      ["cg", "Swim left from the ice you saw, Lumos the vines, Dark Magic the chest.", "Lumos+Dark Magic", "f"],
+      ["ch", "Destroy the three jellyfish.", "", "s"],
+      ["cr", "Out of the water: Weasley Box in the back corner, fireworks.", "Weasley Box", "s"],
+      ["cs", "Out of the water: Hermione's bag mushroom, jump up.", "Hermione's bag", "s"],
+      ["stu", "", "Hermione's bag+Dark Magic", "f"],
+      ["harry-locket", "In the wall right of the frozen sword: break it out with the hammer.", "", "s"],
+      ["hermione-grey-coat", "Out of the water: Hermione's bag mushroom up to the Quibbler dispenser, build the three brick piles.", "Hermione's bag+Spectrespecs", "s"],
+      ["ron-underwear", "Snowman just out of the water: pull him out of the snow.", "", "s"],
+      ["xenophilius-lovegood", "Campsite, after this level: Hermione's bag outside the tent.", "Hermione's bag", "h"]
+    ],
+    y7al5: [
+      ["cg", "Garden: pick all five carrots into the basket.", "", "s"],
+      ["ch", "Mend the vehicle in the house, clean up five yellow-green spots.", "Fix-it", "f"],
+      ["cr", "Luna's room: Deluminator light to the lamp.", "Deluminator", "s"],
+      ["cs", "Hit all five crows in the garden.", "", "s"],
+      ["stu", "", "Lumos", "s"],
+      ["luna-purple-coat", "Hit the rubbish by the fireplace into a drum kit, then play it.", "", "s"],
+      ["xenophilius-lovegood-luna", "Dig up invisible bricks, Lumos the Weasley Box, Sticky Trainers to the Spectrespecs, build the rabbit.", "Dig+Weasley Box+Spectrespecs", "f"],
+      ["skeleton", "Dark Magic the chest in the house, magic the paint bucket.", "Dark Magic", "f"]
+    ],
+    y7al6: [
+      ["cg", "Basement: Diffindo the red wall, build the vehicle, clean five puddles.", "Diffindo", "s"],
+      ["ch", "Basement: smash the three hanging skeletons.", "", "s"],
+      ["cr", "Once Bellatrix and Malfoy are pushed back: go back to the start, Dark Magic the red-and-black thing.", "Dark Magic", "f"],
+      ["cs", "During the duels: hit the stack of plates and goblets three times.", "", "s"],
+      ["stu", "", "Reducto", "s"],
+      ["dobby", "Magic the fireplace on the left wall when you can.", "", "s"],
+      ["wormtail", "Basement trench: Dark Magic the chest.", "Dark Magic", "f"],
+      ["ollivander", "Basement trench: Lumos to show a chest.", "Lumos", "s"]
+    ],
+    y7bl1: [
+      ["cg", "Dragon room: Reducto the silver rocks.", "Reducto", "s"],
+      ["ch", "Second dragon room: Spectrespecs bricks by the exit make a roasting chicken; turn the handle.", "Spectrespecs", "s"],
+      ["cr", "Vault: strong handle, build a Quibbler dispenser, Spectrespecs head, Reducto it.", "Strength+Spectrespecs+Reducto", "f"],
+      ["cs", "Vault: Dark Magic the red-and-black rock.", "Dark Magic", "f"],
+      ["stu", "", "Dark Magic", "f"],
+      ["hermione-gringotts", "Vault, left: Dark Magic for a gold skull, put it with the others.", "Dark Magic", "f"],
+      ["bogrod", "Vault: Dark Magic the chest, put its scroll on the wall.", "Dark Magic", "f"],
+      ["griphook", "Dragon area: Dark Magic the rail switch, Sticky Trainers from the cart's Weasley Box, unfold the banner, walk up.", "Dark Magic+Weasley Box", "f"]
+    ],
+    y7bl2: [
+      ["cg", "Hogsmeade: hit every notice board with Harry's picture.", "", "s"],
+      ["ch", "Room of Requirement: open the vault.", "Key", "f"],
+      ["cr", "Great Hall near the end: open the rune cabinet.", "Rune cabinet", "f"],
+      ["cs", "Great Hall: Reducto the three statues.", "Reducto", "s"],
+      ["stu", "", "", "s"],
+      ["alecto-carrow", "Smash the barrier, build the outhouse, Dark Magic a rock for its key.", "Dark Magic", "f"],
+      ["amycus-carrow", "Great Hall: Dark Magic the black-padlocked chest.", "Dark Magic", "f"],
+      ["aberforth-dumbledore", "Room of Requirement, on the right as you go in: strong handle.", "Strength", "f"]
+    ],
+    y7bl3: [
+      ["cg", "Chamber of Secrets: build three dancing skeletons (near the start, in a snake's mouth, a dig spot by the Basilisk).", "Dig", "f"],
+      ["ch", "Past the hammer-and-chisel barrier: Deluminator light to the lantern by two faces, Aguamenti their mouths.", "Deluminator+Aguamenti", "s"],
+      ["cr", "Put the fish back in the puddle by the serpent door.", "", "s"],
+      ["cs", "At the start: Dark Magic the fish tank, then fill it.", "Dark Magic+Aguamenti", "f"],
+      ["stu", "", "Dark Magic+Aguamenti", "f"],
+      ["mcgonagall-black", "Clocktower Courtyard, just before this level: help McGonagall find her flowers.", "", "h"],
+      ["neville-cardigan", "By the Chamber's entrance: break two rocks, dig up a jewel, Hermione's bag snake head, put the jewel in.", "Dig+Hermione's bag", "f"],
+      ["seamus-finnegan", "At the start: Deluminator light to the lamp by the spider, Sticky Trainers up the wall.", "Deluminator+Weasley Box", "s"],
+      ["the-grey-lady", "Hit the statue whose tank you used.", "", "s"]
+    ],
+    y7bl4: [
+      ["cg", "Three dancing skeletons: bricks in a chest past the catapult, right of the second section, behind the dragon skeleton.", "Strength", "f"],
+      ["ch", "Once the dragon skeleton is gone: turn the handle on the crate behind it.", "", "s"],
+      ["cr", "Near the start, after the potion: Dark Magic the blue cage, fill it till the balloon bursts.", "Dark Magic+Aguamenti", "f"],
+      ["cs", "Once the Fiendfyre starts: Dark Magic the chest on the right.", "Dark Magic", "f"],
+      ["stu", "", "", "s"],
+      ["harry-brown-jacket", "Broom section: mend the device.", "Fix-it", "f"],
+      ["gregory-goyle", "Once the room is on fire: open the vault.", "Key", "f"],
+      ["tom-riddle", "Fly the brooms on the left toward the screen, open the chest, build a bed, jump up.", "", "s"]
+    ],
+    y7bl5: [
+      ["cg", "Open the gate for the giant, then close it again.", "", "s"],
+      ["ch", "Boathouse: strong handle on the box.", "Strength", "f"],
+      ["cr", "Boathouse: mend the broken thing.", "Fix-it", "f"],
+      ["cs", "Dark Magic three chests: on top of the sticky wall, by the catapult, by the giant's hoop.", "Dark Magic", "f"],
+      ["stu", "", "", "s"],
+      ["professor-snape", "Reel in the big red-and-black fish, Dark Magic it twice.", "Dark Magic", "f"],
+      ["fenrir-greyback", "Behind the Weasley Wall: Dark Magic the red-and-black thing.", "Dark Magic", "f"],
+      ["death-eater", "After the troll: open the vault.", "Key", "f"]
+    ],
+    y7bl6: [
+      ["cg", "Quibbler dispenser at the start, then walk toward the screen.", "Spectrespecs", "s"],
+      ["ch", "Dig all three dig spots at the start.", "Dig", "f"],
+      ["cr", "Rafters: strong handle, Spectrespecs bricks near the start, build a box, hit it.", "Strength+Spectrespecs", "f"],
+      ["cs", "Rafters: Dark Magic the cabinet on the far right.", "Dark Magic", "f"],
+      ["stu", "", "Key", "f"],
+      ["lord-voldemort", "The covered walkway behind Harry and Voldemort's duel.", "", "s"],
+      ["bellatrix-lestrange", "Beat Bellatrix in the duel.", "", "s"],
+      ["kingsley-shacklebolt", "Put out all five fires.", "Aguamenti", "s"]
+    ]
+  },
+  needs: {
+    "s-gry-fire": "Aguamenti", "g-boys-dorm": "Reducto", "s-crc-snake": "Parseltongue", "s-raven-wall": "Dark Magic",
+    "g-seventh-chest": "Dark Magic", "r-stud-magnet": "Reducto", "g-stairs-wall": "Diffindo", "s-stairs-chest": "Diffindo",
+    "g-ghe-filch": "Focus", "s-ghe-lamp": "Deluminator", "r-crest-detect": "Dark Magic", "r-char-studs": "Dark Magic",
+    "g-library-books": "Pet+Rune cabinet", "s-library-pool": "Hermione's bag+Aguamenti", "r-fall-rescue": "Ravenclaw+Diffindo",
+    "g-corridor-statues": "Spectrespecs", "s-corridor-cabinet": "Reducto", "r-extra-hearts": "Dark Magic",
+    "s-charms-fire": "Aguamenti", "g-diffindo-wall": "Diffindo", "r-token-detect": "Spectrespecs",
+    "g-divcourt-plant": "Spectrespecs", "s-divcourt-wall": "Aguamenti", "r-invincible": "Aguamenti",
+    "s-astro-snake": "Parseltongue", "r-fast-magic": "Dark Magic", "s-small-lamp": "Deluminator", "r-ghost-studs": "Diffindo",
+    "g-clock-weasley": "Weasley Box", "g-herb-black": "Dark Magic", "g-herb-mower": "Diffindo", "s-herb-bucket": "Aguamenti",
+    "s-storage-cabinet": "Dark Magic", "g-weasley-wall": "Weasley Box", "s-weasley-banner": "Reducto+Weasley Box",
+    "r-super-strength": "Dark Magic", "g-hagrid-handle": "Strength", "s-hagrid-vines": "Lumos", "r-fast-dig": "Spectrespecs",
+    "r-regen-hearts": "Dark Magic", "g-lake-mushroom": "Hermione's bag", "s-lake-docks": "Dark Magic", "r-score-x10": "Reducto",
+    "s-station-machine": "Hermione's bag+Reducto", "r-rb-detect": "Dark Magic", "g-village-vault": "Key",
+    "s-village-frozen": "Deluminator", "r-score-x6": "Deluminator", "r-score-x2": "Spectrespecs", "g-path-toys": "Reducto",
+    "g-winter-handle": "Strength", "s-winter-bin": "Reducto", "s-school-chest": "Lumos", "r-score-x8": "Hermione's bag",
+    "g-kings-tube": "Pet", "r-score-x4": "Diffindo", "g-cafe-oven": "Strength", "s-cafe-sink": "Dark Magic",
+    "g-wheezes-block": "Dark Magic", "s-knockturn-rock": "Dark Magic", "g-camp-chest": "Dark Magic",
+    "g-camp-balloons": "Dark Magic", "s-camp-tent": "Deluminator", "s-camp-forest": "Aguamenti"
+  },
+  tokNeeds: {
+    "ron-blue-pyjamas": "Rune cabinet", "ron-green-shirt": "Weasley Box+Reducto", "dragomir-despard": "Diffindo",
+    "dumbledore-young": "Aguamenti", "professor-mcgonagall": "Key+Deluminator", "mcgonagall-pyjamas": "Deluminator",
+    "professor-flitwick": "Aguamenti", "slughorn-young": "Diffindo+Dark Magic", "madam-irma-pince": "Dark Magic",
+    "professor-trelawney": "Aguamenti", "professor-grubbly-plank": "Aguamenti", "argus-filch": "Rune cabinet",
+    "fred-owls": "Aguamenti", "george-owls": "Dig+Lumos", "neville-tank-top": "Reducto", "neville-waiter": "Spectrespecs",
+    "seamus-winter": "Dig", "dean-winter": "Dig", "katie-bell": "Dark Magic", "draco-malfoy": "Dark Magic",
+    "draco-sweater": "Parseltongue", "crabbe-jumper": "Strength", "goyle-jumper": "Aguamenti",
+    "blaise-zabini": "Dark Magic+Hermione's bag", "luna-lovegood": "Dig", "luna-overalls": "Reducto+Pet",
+    "luna-pink-dress": "Spectrespecs", "anthony-goldstein": "Ravenclaw+Diffindo", "padma-patil": "Dig",
+    "cho-chang": "Deluminator", "penelope-clearwater": "Rune cabinet", "marcus-belby": "Dark Magic",
+    "michael-corner": "Reducto", "hannah-abbott": "Spectrespecs", "zacharias-smith": "Diffindo",
+    "bellatrix-azkaban": "Hermione's bag", "lucius-malfoy": "Dark Magic", "narcissa-malfoy": "Aguamenti",
+    "dolohov-workman": "Dark Magic", "umbridge-wizengamot": "Dark Magic", "grindelwald-old": "Diffindo",
+    "grindelwald-young": "Rune cabinet", "scabior": "Dark Magic", "snatcher": "Dark Magic", "thorfinn-rowle": "Dark Magic",
+    "yaxley": "Dark Magic", "arthur-cardigan": "Hermione's bag", "fleur-delacour": "Aguamenti",
+    "charlie-weasley": "Weasley Box", "cornelius-fudge": "Aguamenti", "dirk-cresswell": "Rune cabinet",
+    "gregorovitch": "Lumos", "mafalda-hopkirk": "Aguamenti", "reg-cattermole": "Aguamenti", "mary-cattermole": "Aguamenti",
+    "ministry-guard": "Key", "ernie-prang": "Rune cabinet", "regulus-black": "Aguamenti", "rita-skeeter": "Aguamenti",
+    "rufus-scrimgeour": "Deluminator", "mrs-black": "Dark Magic", "xenophilius-wedding": "Rune cabinet",
+    "james-potter-young": "Strength", "lily-young-casual": "Reducto", "dudley-shirt": "Pet",
+    "fat-lady": "Reducto", "moaning-myrtle": "Reducto", "professor-binns": "Key"
+  },
+
   trophyNote: "IGN's list has 49 achievements; PlayStation adds the platinum.",
   trophyGroups: [
     { id:"story", title:"Story", note:"One for every level and every Year: these pop as you play.", trophies:[
