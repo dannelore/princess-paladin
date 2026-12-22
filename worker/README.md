@@ -1,6 +1,6 @@
-# The worker: paste helper, Discord inbox, Skylight calendar
+# The worker: paste helper, Discord inbox, Skylight calendars
 
-A small Cloudflare Worker with three jobs:
+A small Cloudflare Worker with four jobs:
 
 - **Paste helper.** The quest board sends it a pasted list; it asks Claude to
   turn that into quest-log shorthand and sends the lines back. The board drops
@@ -13,6 +13,10 @@ A small Cloudflare Worker with three jobs:
 - **Calendar feeds.** Links a Skylight can subscribe to, with due quests and
   the meal plan on them. [Turning those on](#the-calendar-feed-skylight) is
   further down too.
+- **Family calendar.** Passes the Google calendar the Skylight syncs with to
+  the Family Calendar page (`/castle/calendar.html`), so the site can show
+  what's on the frame. [Setting that up](#the-family-calendar-whats-on-the-skylight)
+  is a couple of minutes, near the end.
 
 It exists because the board is a static site. Anything the board ships is
 public, so it can't hold an API key. This is the one piece that can.
@@ -21,8 +25,10 @@ public, so it can't hold an API key. This is the one piece that can.
 Claude, and that's all: the board sends only what Claude needs to tag and rate
 sensibly — your tag names, the titles and difficulties already on the board,
 and what's currently open. The inbox is a pile of plain text the worker keeps
-until the board collects it. Neither touches Firestore, so the worst a stolen
-`PP_TOKEN` can do is spend API credit, or read, add to or clear the inbox.
+until the board collects it. Neither touches Firestore. A stolen `PP_TOKEN`
+can spend API credit, read, add to or clear the inbox, and read the family
+calendar if that's switched on (see [Who can see
+it](#who-can-see-the-family-calendar)). It can't write to anything else.
 
 The [calendar feeds](#the-calendar-feed-skylight) are the one part that
 looks at the quest log and meal plan. They sign in as their own account,
@@ -216,6 +222,84 @@ can't see anything outside those documents. To shut it off, disable the
 account (**Authentication → Users**) or change its password and put the new
 one in with `wrangler secret put CAL_BOT_PASSWORD`.
 
+## The family calendar (what's on the Skylight)
+
+The Family Calendar page (`/castle/calendar.html`) shows a month of what's on
+the Skylight: on a computer as a calendar, on a phone as a list of the days
+with something on. Tap an event for its time, place and notes.
+
+It reads the Google calendar the Skylight two-way syncs with, so it shows
+what's on that calendar: events added in Google Calendar, and ones added on
+the Skylight or in its app that went to that calendar. Anything only on the
+Skylight's own calendar, not that Google one, won't be there.
+
+Google gives every calendar a **secret address**: a link that shows the whole
+calendar to whoever has it. The site is public, so the page can't hold that
+link. The worker keeps it as a secret and passes the calendar on to the page,
+behind the same origin list and `PP_TOKEN` as the inbox. The page does the
+reading itself (`/assets/pp-family-calendar.js`), because expanding repeating
+events over years of history is more work than a free-plan worker gets per
+request.
+
+### Turning it on
+
+**1. Copy the calendar's secret address.** On a computer, open
+[Google Calendar](https://calendar.google.com/), signed in as the calendar's
+owner. Under **My calendars** on the left, point at the calendar, click the
+three dots → **Settings and sharing**. Scroll down to **Integrate calendar**
+and copy **Secret address in iCal format** (it ends in `basic.ics`). Not the
+**Public address**, which only works if the calendar is public; and not the
+embed code.
+
+If there's no secret address, you're not the calendar's owner, or (on a
+work or school account) it has been switched off.
+
+**2. Give it to the worker.** In the Cloudflare dashboard, on the worker's
+**Settings → Variables and Secrets → Add**: name `FAMILY_ICS_URL`, type
+**Secret**, and paste the address. Or from a terminal:
+
+```bash
+npx wrangler secret put FAMILY_ICS_URL      # paste the secret address
+```
+
+**3. Open the page.** On any device where the quest board's **Settings →
+Paste helper** is filled in, the page already works. Anywhere else, open its
+**Settings** and put in the same worker link and token (saving there sets up
+the quest board's paste helper on that device too).
+
+### Using it
+
+The page fetches the calendar once when it opens, then moves between months
+without asking again. It refreshes every ten minutes while it's on screen and
+when you come back to it. Google's copy can trail the calendar by a few
+minutes, so something just added may take a moment to show.
+
+`?month=2026-12` on the address opens that month. The arrow keys move a month
+either way, and `T` comes back to today.
+
+If something's wrong, the line at the top right says what: the worker
+couldn't be reached, didn't accept the token, or doesn't have
+`FAMILY_ICS_URL` yet; or Google turned the address away, which usually means
+it was reset (copy the new one into `FAMILY_ICS_URL`).
+
+### Who can see the family calendar
+
+Anyone with the secret address can read the whole calendar, titles, places,
+notes and all, so it lives only in the worker. Anyone with `PP_TOKEN` can ask
+the worker for it from the site (or a script), so treat that token like a
+password too.
+
+If either one leaks:
+
+- **The secret address:** in Google Calendar's **Integrate calendar**, press
+  **Reset** next to it, then put the new one in `FAMILY_ICS_URL`. The old one
+  stops working at once.
+- **`PP_TOKEN`:** put in a new one (see [Keeping it locked
+  down](#keeping-it-locked-down)) and update Settings on each device.
+
+To turn the page off, delete `FAMILY_ICS_URL` from the worker: the page then
+says it isn't set up.
+
 ## The Discord inbox
 
 Send a to-do from anywhere in Discord — your DM with each other, a server, a
@@ -348,7 +432,7 @@ npm install
 npm test
 ```
 
-Three files, all against stand-ins: no real calls, no key needed, nothing
+Four files, all against stand-ins: no real calls, no key needed, nothing
 spent.
 
 - `test.mjs`: 26 assertions on the paste helper against a fake Anthropic
@@ -371,6 +455,19 @@ spent.
   leftover lunches, Firestore being down or a log missing, and the
   calendar's account: signing in once and reusing it, each way sign-in or
   the rules can go wrong, and a token cut off early or about to run out.
+
+- `test-family.mjs`: 41 assertions on `/family` against a stand-in Google
+  Calendar. They cover who gets in (no token, the wrong one, another site),
+  the browser's preflight, setup that isn't finished (no address, not a web
+  address, `webcal://`), each way Google can say no, and the calendar being
+  passed on untouched and never cached.
+
+The page's side, which reads the calendar, has its own tests: 75 checks in
+`node tools/test-family-calendar.mjs`, against a calendar written the way
+Google exports one. They cover time zones (including the clock changes),
+all-day and multi-day events, repeating events with skipped, moved and
+cancelled dates, birthdays from decades back, 29 February, and a calendar
+with years of history staying quick.
 
 `npx wrangler dev` runs the whole thing locally if you want to poke at it by
 hand (put the secrets in `worker/.dev.vars`, which git ignores).

@@ -9,18 +9,22 @@
    drops them into the quick-add box, where they go through exactly the same
    review-and-add path as anything typed by hand.
 
-   It has two other jobs, each with its own way in:
+   It has three other jobs, each with its own way in:
    - the Discord inbox: /discord takes to-dos sent from Discord and holds
      them (discord.js, inbox.js), and /inbox lets the board collect them.
      They wait there as plain text until filed through the quick-add box.
    - the calendar feeds under /cal/ (calendar.js), which put due quests and
      the meal plan on a Skylight. Those only ever read, and sit behind their
      own token.
+   - the family calendar: /family passes on the Google calendar the Skylight
+     syncs with (family.js), for the Family Calendar page. It holds that
+     calendar's secret address, behind the same checks as the inbox.
 
    The paste helper and the inbox never see Firestore — the board keeps all
    of that to itself and only sends the few lines of context Claude needs to
-   tag and rate sensibly. The worst a stolen PP_TOKEN can do is spend API
-   credit or meddle with the inbox's pile of text.
+   tag and rate sensibly. A stolen PP_TOKEN can spend API credit, meddle
+   with the inbox's pile of text, and read the family calendar if that's
+   set up. It can't write anything else.
 
    Deploying it, and what it costs to run: see worker/README.md.
    ========================================================================== */
@@ -29,6 +33,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { calendarResponse } from './calendar.js';
 import { handleDiscord } from './discord.js';
+import { familyFeed } from './family.js';
 import { PEOPLE, inboxCall } from './inbox.js';
 
 /* The Durable Object that holds the inbox; wrangler.toml binds it as INBOX. */
@@ -197,9 +202,11 @@ export default {
 
     const origin = request.headers.get('Origin') || '';
     const isInbox = path === '/inbox' || path.startsWith('/inbox/');
+    const isFamily = path === '/family';
 
     if(request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders(origin) });
-    if(!isInbox && request.method !== 'POST') return json({ error: 'POST a list here.' }, 405, origin);
+    if(isFamily && request.method !== 'GET') return json({ error: 'The family calendar is read-only: GET it.' }, 405, origin);
+    if(!isInbox && !isFamily && request.method !== 'POST') return json({ error: 'POST a list here.' }, 405, origin);
     if(origin && !ALLOWED_ORIGINS.includes(origin)) return json({ error: 'Not an allowed origin.' }, 403, origin);
 
     /* The board holds this token; without it the Worker is not an open door
@@ -209,6 +216,20 @@ export default {
     }
 
     if(isInbox) return inboxApi(request, env, origin, path);
+
+    /* Streamed straight through: the page reads it. Never cached, since
+       it's the household's calendar and changes. */
+    if(isFamily){
+      const feed = await familyFeed(env);
+      if(!feed.body) return json({ error: feed.error }, feed.status, origin);
+      return new Response(feed.body, {
+        status: 200,
+        headers: Object.assign({
+          'Content-Type': 'text/calendar; charset=utf-8',
+          'Cache-Control': 'no-store'
+        }, corsHeaders(origin))
+      });
+    }
 
     /* ✨ tidy is optional: it needs a paid Anthropic API key, and the board
        hides the button when there isn't one. This is for anything that asks
