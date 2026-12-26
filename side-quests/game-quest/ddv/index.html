@@ -123,17 +123,22 @@
   .dv-sched{ list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: .8rem; color: var(--ink-soft); line-height: 1.4; }
   .dv-sched b{ font-weight: 500; color: var(--ink); }
   .dv-sched li.rare, .dv-sched li.rare b{ color: var(--gold-deep); }
-  .dv-cr.now .meta b{ color: var(--ink); }
-  .dv-vchip small{ color: var(--ink-soft); font-size: .74rem; }
-  .dv-week{ display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 8px; }
-  @media (max-width: 960px){ .dv-week{ grid-template-columns: repeat(auto-fill,minmax(min(100%,210px),1fr)); } }
-  .dv-day{ border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--white); padding: 10px; display: flex; flex-direction: column; gap: 5px; min-width: 0; font-size: .8rem; }
+  .dv-glance{ list-style: none; margin: 0; padding: 0; columns: 3 16rem; column-gap: 24px; font-size: .88rem; }
+  .dv-glance li{ break-inside: avoid; padding: 4px 0; border-bottom: 1px solid var(--line); line-height: 1.35; overflow-wrap: anywhere; }
+  .dv-glance b{ font-weight: 600; color: var(--ink); }
+  .dv-glance .food{ color: var(--ink-soft); font-size: .8rem; }
+  .dv-glance .rare{ color: var(--gold-deep); }
+  .dv-week{ display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 10px; }
+  .dv-day{ grid-column: span 3; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--white); padding: 10px 12px; min-width: 0; }
+  .dv-day:nth-child(n+5){ grid-column: span 4; }
+  @media (max-width: 900px){ .dv-week{ grid-template-columns: repeat(2,minmax(0,1fr)); } .dv-day, .dv-day:nth-child(n+5){ grid-column: auto; } }
+  @media (max-width: 560px){ .dv-week{ grid-template-columns: minmax(0,1fr); } }
   .dv-day.today{ border-color: var(--accent-deep); box-shadow: inset 0 0 0 1px var(--accent-deep); }
-  .dv-day h5{ margin: 0 0 2px; font-family: var(--font-serif); font-weight: 600; font-size: 1rem; display: flex; align-items: baseline; gap: 6px; }
+  .dv-day h5{ margin: 0 0 4px; font-family: var(--font-serif); font-weight: 600; font-size: 1.05rem; display: flex; align-items: baseline; gap: 6px; }
   .dv-day h5 small{ font-family: var(--font-body); font-weight: 400; font-size: .74rem; color: var(--accent-deep); }
-  .dv-day p{ margin: 0; line-height: 1.35; color: var(--ink-soft); overflow-wrap: anywhere; }
-  .dv-day p b{ font-weight: 500; color: var(--ink); }
-  .dv-day .rare{ color: var(--gold-deep); }
+  .dv-day .dv-glance{ columns: auto; font-size: .82rem; }
+  .dv-day .dv-glance li:last-child{ border-bottom: 0; }
+  .dv-day p{ margin: 0; font-size: .82rem; color: var(--ink-soft); }
   .dv-weektools{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
 
   .dv{
@@ -459,7 +464,7 @@
       <section class="pp-panel dv-panel" data-fold="cnow" aria-label="Out right now">
         <button class="dv-fold" aria-expanded="true"><span class="dv-label">Out right now</span><span class="dv-count" id="cn-count"></span></button>
         <p class="dv-hint" id="cn-when"></p>
-        <div class="dv-crgrid" id="cn-list"></div>
+        <ul class="dv-glance" id="cn-list"></ul>
       </section>
       <section class="pp-panel dv-panel" data-fold="cweek" aria-label="This week">
         <button class="dv-fold" aria-expanded="true"><span class="dv-label">This week</span><span class="dv-count" id="cw-count"></span></button>
@@ -1403,7 +1408,6 @@ function renderCritters(){
    best guess. CRITTERS above explains the `s` schedule strings. */
 const DAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 const DAB=DAYS.map(d=>d.slice(0,3));
-const fmtHour=h=>{h%=24;return h===0?"midnight":h===12?"noon":`${h%12} ${h<12?"AM":"PM"}`};
 const clock=h=>`${h%12||12} ${h%24<12?"AM":"PM"}`;
 // Sunday to Saturday, each a list of [from, to) hour windows ([] = not out that day)
 const SCHED=new Map();
@@ -1443,38 +1447,26 @@ function outNow(x,now){
   const t=now.getHours()+now.getMinutes()/60;
   return sched(x)[now.getDay()].some(([a,b])=>t>=a&&t<b);
 }
-// "Saturdays only" or "until 8 PM", for a colour that's out now
-function closes(x,now){
-  if(oneDay(x))return `${DAYS[now.getDay()]}s only`;
-  const t=now.getHours()+now.getMinutes()/60,win=sched(x)[now.getDay()].find(([a,b])=>t>=a&&t<b);
-  return win?`until ${fmtHour(win[1])}`:"";
+// "Lobster (Glade of Trust fish also count)" -> "Lobster"
+const foodShort=c=>c.food.replace(/\s*\(.*\)$/,"");
+// one line: the animal, its colours (gold = rare), what it eats
+function glanceRow(c,bits){
+  const li=document.createElement("li"),b=document.createElement("b");b.textContent=c.type;li.append(b," ");
+  bits.filter(([,txt])=>txt).forEach(([x,txt],i)=>{const s=document.createElement("span");if(rareCr(x))s.className="rare";s.textContent=txt;s.title=whenText(x,c);li.append(i?", ":"",s)});
+  const fd=document.createElement("span");fd.className="food";fd.textContent=" · "+foodShort(c);li.append(fd);
+  return li;
 }
-// one card per animal you still need that's out now, with what it eats; the ones
-// that leave soon (a time window, or the weather) go first
+const colourName=(x,c)=>x.name===c.type?"":shortName(x,c);
+// what you still need that's out now, one line per animal
 function renderNow(){
   const now=new Date(),L=$("cn-list");L.innerHTML="";
-  $("cn-when").textContent=`Colours you haven't befriended yet that are out now, ${DAYS[now.getDay()]} ${now.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}, and what to feed them. Tap a colour once you've befriended it.`;
-  const soon=x=>!anyTime(x)||!!x.w,out=[];
+  $("cn-when").textContent=`Still to befriend, out now (${DAYS[now.getDay()]} ${now.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}), and what they eat.`;
+  let n=0;
   for(const c of CRITTERS){if(!OWNED.includes(c.area))continue;
-    const xs=c.variants.filter(x=>!C.data[slug(x.name)]&&outNow(x,now));
-    if(xs.length)out.push({c,xs:[...xs.filter(soon),...xs.filter(x=>!soon(x))]})}
-  out.sort((a,b)=>b.xs.some(soon)-a.xs.some(soon));
-  const n=out.reduce((s,o)=>s+o.xs.length,0);
+    const xs=c.variants.filter(x=>!C.data[slug(x.name)]&&outNow(x,now));if(!xs.length)continue;
+    n+=xs.length;L.append(glanceRow(c,xs.map(x=>[x,[colourName(x,c),x.w?skyShort(x.w):""].filter(Boolean).join(" ")])))}
   $("cn-count").textContent=n?plural(n,"colour"):"";
-  for(const{c,xs}of out){
-    const card=document.createElement("div");card.className="dv-cr now";
-    const h=document.createElement("h4");h.textContent=c.type;
-    const meta=document.createElement("p");meta.className="meta";
-    for(const[lab,val]of[["Feed",c.food],["Feedings",c.feeds],["Where",c.biome]]){if(!val)continue;
-      if(meta.childNodes.length)meta.append(" · ");const b=document.createElement("b");b.textContent=lab+" ";meta.append(b,String(val))}
-    const chips=document.createElement("div");chips.className="dv-vchips";
-    for(const x of xs){const btn=document.createElement("button");btn.className="dv-vchip"+(rareCr(x)?" rare":"");
-      btn.setAttribute("aria-pressed","false");btn.title=whenText(x,c);
-      const note=[x.w?`if ${x.w}`:!anyTime(x)?closes(x,now):"",x.at&&x.at!==c.biome?x.at:""].filter(Boolean).join(" · ");
-      btn.append(shortName(x,c));if(note){const s=document.createElement("small");s.textContent=" · "+note;btn.append(s)}
-      btn.setAttribute("aria-label",`${x.name}${note?" ("+note+")":""}: mark befriended`);btn.onclick=()=>C.set(slug(x.name),true);chips.append(btn)}
-    card.append(h,meta,chips);L.append(card)}
-  if(!out.length){const p=document.createElement("p");p.className="dv-hint";p.textContent="You've befriended everything that's out right now.";L.append(p)}
+  if(!n){const li=document.createElement("li");li.textContent="You've befriended everything that's out right now.";L.append(li)}
 }
 
 /* ---------------- critters this week ----------------
@@ -1486,7 +1478,7 @@ $("cw-all").onclick=()=>{folds.has("cweek:all")?folds.delete("cweek:all"):folds.
 function renderWeek(){
   const all=folds.has("cweek:all"),today=new Date().getDay(),W=$("cw-days");W.innerHTML="";
   $("cw-all").setAttribute("aria-pressed",all);
-  $("cw-hint").textContent=all?"Every colour, by the day it's out.":"Colours you still need, by the day they're out. Gold ones are rare.";
+  $("cw-hint").textContent=all?"Every colour, by the day it's out.":"Still to befriend, by day, and what they eat. Gold ones are rare.";
   const pool=[];let locked=0;
   for(const c of CRITTERS){if(!OWNED.includes(c.area))continue;
     for(const x of c.variants){if(!all&&C.data[slug(x.name)])continue;
@@ -1502,12 +1494,10 @@ function renderWeek(){
     const byType=new Map();
     for(const p of rest){const win=sched(p.x)[d];if(!win.length)continue;
       if(!byType.has(p.c))byType.set(p.c,[]);byType.get(p.c).push([p.x,win])}
-    for(const[c,xs]of byType){const line=document.createElement("p");const b=document.createElement("b");b.textContent=c.type+" ";line.append(b);
-      xs.forEach(([x,win],i)=>{const s=document.createElement("span");if(rareCr(x))s.className="rare";
-        s.textContent=[x.name===c.type?"":shortName(x,c),winShort(win),x.w?skyShort(x.w):""].filter(Boolean).join(" ");
-        s.title=whenText(x,c);line.append(i?", ":"",s)});
-      cell.append(line)}
-    if(!byType.size){const p=document.createElement("p");p.textContent=all?"Nothing extra today.":"Nothing new today.";cell.append(p)}
+    if(byType.size){const ul=document.createElement("ul");ul.className="dv-glance";
+      for(const[c,xs]of byType)ul.append(glanceRow(c,xs.map(([x,win])=>[x,[colourName(x,c),winShort(win),x.w?skyShort(x.w):""].filter(Boolean).join(" ")])));
+      cell.append(ul)}
+    else{const p=document.createElement("p");p.textContent=all?"Nothing extra.":"Nothing new.";cell.append(p)}
     W.append(cell)}
   const ev=$("cw-every");ev.innerHTML="";
   if(every.length){const g=new Map();for(const{c,x}of every){if(!g.has(c))g.set(c,[]);g.get(c).push(shortName(x,c))}
