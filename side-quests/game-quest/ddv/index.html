@@ -721,13 +721,15 @@ function moveSubQuests(id,s){
    partway through another one (Holiday Treats, Villager of the Month, Training
    Games…) sit in a "Starts during …" section of their own, so finishing one
    doesn't tick the villager's story. loose() (in ddv-data.js) says which quests
-   don't follow on. */
+   don't follow on. A quest whose note says it's glitched is never ticked for you:
+   the story carries on past it in game, but it can't be finished. */
+const glitched=id=>/glitch/i.test(nt(id));
 function doneBefore(r,s="d"){
   // quests that start during another all start at once, so starting one says nothing about the rest
   if(loose(r)||(s==="p"&&SUB_PARENT[r[0]]))return[];
   const rows=byChar.find(g=>g.exp===r[1]&&g.ch===r[2]).rows,prev=[];
   for(const x of rows.slice(0,rows.indexOf(r))){const id=x[0];
-    if(x[3]!==r[3]||st(id)==="d"||loose(x))continue;
+    if(x[3]!==r[3]||st(id)==="d"||loose(x)||glitched(id))continue;
     prev.push([id,{s:st(id),n:nt(id)}]);
     S={...S,[id]:{...(S[id]||{}),s:"d"}};
     if(/^locked/i.test(nt(id)))delete S[id].n; // a "Locked: …" note is stale once it's done
@@ -928,7 +930,7 @@ function plan(){
   const lines=[];
   for(const g of byChar){const m=new Map();
     for(const r of g.rows){if(!playable(r)||st(r[0])==="d")continue;
-      const k=loose(r)?r[0]:r[3];if(!m.has(k)){m.set(k,[]);lines.push(m.get(k))}m.get(k).push(r)}}
+      const k=loose(r)||glitched(r[0])?r[0]:r[3];if(!m.has(k)){m.set(k,[]);lines.push(m.get(k))}m.get(k).push(r)}}
   const B=new Map(),line=new Map();
   for(const L of lines)for(const r of L){B.set(r,blockers(r));line.set(r,L)}
   // quests waiting on r directly: the next in its storyline, and anything
@@ -1624,7 +1626,7 @@ function questNamed(text){
   return rows.find(r=>t.startsWith(r[2].split(" ")[0].toLowerCase()))||rows.find(r=>t===r[4].toLowerCase());
 }
 // the first quest of theirs not done: "more of their story" points at it
-const nextOf=k=>CH.get(k).rows.find(r=>playable(r)&&!/^Starts during /.test(r[3])&&st(r[0])!=="d");
+const nextOf=k=>CH.get(k).rows.find(r=>playable(r)&&!/^Starts during /.test(r[3])&&st(r[0])!=="d"&&!glitched(r[0]));
 
 /* ---------------- the steps ----------------
    Every step and what it needs first ("pre"):
@@ -1650,7 +1652,7 @@ function build(){
     if(!ownerOf.has(r[0])||!playable(r))continue;
     const n=quest(r[0]),c=CH.get(ownerOf.get(r[0]));
     if(!loose(r)&&!/^Starts during /.test(r[3]))
-      for(let j=g.rows.indexOf(r)-1;j>=0;j--){const x=g.rows[j];if(x[3]!==r[3]||!playable(x))continue;pre(n,quest(x[0]),"chain");break}
+      for(let j=g.rows.indexOf(r)-1;j>=0;j--){const x=g.rows[j];if(x[3]!==r[3]||!playable(x)||glitched(x[0]))continue;pre(n,quest(x[0]),"chain");break}
     if(c.v&&FRIEND_REQ[r[0]]>0)pre(n,level(c.k,FRIEND_REQ[r[0]]),"level");
     for(const x of NEEDS[r[0]]||[]){
       if(x.includes("--")){if(ownerOf.has(x)&&playable(ROW.get(x)))pre(n,quest(x),"quest");continue}
