@@ -123,12 +123,18 @@
   .dv-sched{ list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: .8rem; color: var(--ink-soft); line-height: 1.4; }
   .dv-sched b{ font-weight: 500; color: var(--ink); }
   .dv-sched li.rare, .dv-sched li.rare b{ color: var(--gold-deep); }
-  .dv-nowgroups{ display: flex; flex-direction: column; gap: 10px; }
-  .dv-nowgrp{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .dv-nowgrp>.dv-label{ margin-right: 4px; }
-  .dv-nowgrp.limited>.dv-label{ color: var(--gold-deep); }
-  .dv-nowmore>summary{ cursor: pointer; font-family: var(--font-serif); font-style: italic; font-size: .95rem; color: var(--accent-deep); width: fit-content; }
-  .dv-nowmore[open]>summary{ margin-bottom: 8px; }
+  .dv-cr.now .meta b{ color: var(--ink); }
+  .dv-vchip small{ color: var(--ink-soft); font-size: .74rem; }
+  .dv-week{ display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 8px; }
+  @media (max-width: 960px){ .dv-week{ grid-template-columns: repeat(auto-fill,minmax(min(100%,210px),1fr)); } }
+  .dv-day{ border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--white); padding: 10px; display: flex; flex-direction: column; gap: 5px; min-width: 0; font-size: .8rem; }
+  .dv-day.today{ border-color: var(--accent-deep); box-shadow: inset 0 0 0 1px var(--accent-deep); }
+  .dv-day h5{ margin: 0 0 2px; font-family: var(--font-serif); font-weight: 600; font-size: 1rem; display: flex; align-items: baseline; gap: 6px; }
+  .dv-day h5 small{ font-family: var(--font-body); font-weight: 400; font-size: .74rem; color: var(--accent-deep); }
+  .dv-day p{ margin: 0; line-height: 1.35; color: var(--ink-soft); overflow-wrap: anywhere; }
+  .dv-day p b{ font-weight: 500; color: var(--ink); }
+  .dv-day .rare{ color: var(--gold-deep); }
+  .dv-weektools{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
 
   .dv{
     --dv-done: var(--sage-deep);  --dv-done-soft: rgba(109,130,89,.16);
@@ -453,7 +459,13 @@
       <section class="pp-panel dv-panel" data-fold="cnow" aria-label="Out right now">
         <button class="dv-fold" aria-expanded="true"><span class="dv-label">Out right now</span><span class="dv-count" id="cn-count"></span></button>
         <p class="dv-hint" id="cn-when"></p>
-        <div class="dv-nowgroups" id="cn-list"></div>
+        <div class="dv-crgrid" id="cn-list"></div>
+      </section>
+      <section class="pp-panel dv-panel" data-fold="cweek" aria-label="This week">
+        <button class="dv-fold" aria-expanded="true"><span class="dv-label">This week</span><span class="dv-count" id="cw-count"></span></button>
+        <div class="dv-weektools"><p class="dv-hint" id="cw-hint"></p><button class="dv-vchip" id="cw-all" aria-pressed="false">Show ones I've befriended too</button></div>
+        <div class="dv-week" id="cw-days"></div>
+        <p class="dv-hint" id="cw-every"></p>
       </section>
       <section class="pp-panel dv-summary" aria-label="Critter progress">
         <div class="dv-big">
@@ -722,14 +734,16 @@ function moveSubQuests(id,s){
    Games…) sit in a "Starts during …" section of their own, so finishing one
    doesn't tick the villager's story. loose() (in ddv-data.js) says which quests
    don't follow on. A quest whose note says it's glitched is never ticked for you:
-   the story carries on past it in game, but it can't be finished. */
+   the story carries on past it in game, but it can't be finished. Anything you've set
+   In progress is left alone too: some quests run alongside the next one (A Hoot
+   and a Half), so In progress there is on purpose. */
 const glitched=id=>/glitch/i.test(nt(id));
 function doneBefore(r,s="d"){
   // quests that start during another all start at once, so starting one says nothing about the rest
   if(loose(r)||(s==="p"&&SUB_PARENT[r[0]]))return[];
   const rows=byChar.find(g=>g.exp===r[1]&&g.ch===r[2]).rows,prev=[];
   for(const x of rows.slice(0,rows.indexOf(r))){const id=x[0];
-    if(x[3]!==r[3]||st(id)==="d"||loose(x)||glitched(id))continue;
+    if(x[3]!==r[3]||st(id)==="d"||loose(x)||glitched(id)||st(id)==="p")continue;
     prev.push([id,{s:st(id),n:nt(id)}]);
     S={...S,[id]:{...(S[id]||{}),s:"d"}};
     if(/^locked/i.test(nt(id)))delete S[id].n; // a "Locked: …" note is stale once it's done
@@ -1347,6 +1361,8 @@ function renderFriends(){
 }
 
 /* ---------------- critters ---------------- */
+// "Black Squirrel" reads as just "Black" next to the word Squirrel
+const shortName=(x,c)=>x.name.replace(new RegExp("\\s+"+c.type+"$","i"),"")||x.name;
 const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 function renderCritters(){
   const all=CRITTERS.flatMap(c=>c.variants),got=all.filter(x=>C.data[slug(x.name)]).length;
@@ -1366,8 +1382,7 @@ function renderCritters(){
       for(const[lab,val]of[["Where",c.biome],["Food",c.food],["Feedings",c.feeds]]){if(!val)continue;
         if(meta.childNodes.length)meta.append(" · ");const b=document.createElement("b");b.textContent=lab+" ";meta.append(b,String(val))}
       const chips=document.createElement("div");chips.className="dv-vchips";
-      // "Black Squirrel" reads as just "Black" inside the Squirrel card
-      const short=x=>x.name.replace(new RegExp("\\s+"+c.type+"$","i"),"")||x.name;
+      const short=x=>shortName(x,c);
       const ul=document.createElement("ul");ul.className="dv-sched";
       for(const x of c.variants){const id=slug(x.name),on=!!C.data[id];
         const b=document.createElement("button");b.className="dv-vchip"+(rareCr(x)?" rare":"");b.setAttribute("aria-pressed",on);
@@ -1380,7 +1395,7 @@ function renderCritters(){
       grid.append(card)}
     body.append(grid);L.append(det)}
   $("c-foot").textContent=CRITTER_SOURCE;
-  renderNow();
+  renderNow();renderWeek();
 }
 
 /* ---------------- critter schedules ----------------
@@ -1434,37 +1449,72 @@ function closes(x,now){
   const t=now.getHours()+now.getMinutes()/60,win=sched(x)[now.getDay()].find(([a,b])=>t>=a&&t<b);
   return win?`until ${fmtHour(win[1])}`:"";
 }
+// one card per animal you still need that's out now, with what it eats; the ones
+// that leave soon (a time window, or the weather) go first
 function renderNow(){
   const now=new Date(),L=$("cn-list");L.innerHTML="";
-  $("cn-when").textContent=`Not befriended yet, as of ${DAYS[now.getDay()]} ${now.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}. Tap one once you have.`;
-  const missing=[];
+  $("cn-when").textContent=`Colours you haven't befriended yet that are out now, ${DAYS[now.getDay()]} ${now.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}, and what to feed them. Tap a colour once you've befriended it.`;
+  const soon=x=>!anyTime(x)||!!x.w,out=[];
   for(const c of CRITTERS){if(!OWNED.includes(c.area))continue;
-    for(const x of c.variants)if(!C.data[slug(x.name)])missing.push({c,x})}
-  // out now but not every hour of every day makes a colour "limited"; a quest unlock alone doesn't
-  const limited=missing.filter(({x})=>!anyTime(x)&&!x.w&&outNow(x,now));
-  const always=missing.filter(({x})=>anyTime(x)&&!x.w&&outNow(x,now));
-  const weather=missing.filter(({x})=>x.w&&outNow(x,now));
-  const n=limited.length+always.length;
+    const xs=c.variants.filter(x=>!C.data[slug(x.name)]&&outNow(x,now));
+    if(xs.length)out.push({c,xs:[...xs.filter(soon),...xs.filter(x=>!soon(x))]})}
+  out.sort((a,b)=>b.xs.some(soon)-a.xs.some(soon));
+  const n=out.reduce((s,o)=>s+o.xs.length,0);
   $("cn-count").textContent=n?plural(n,"colour"):"";
-  // one compact line of chips per group; the full cards below have the where and the food
-  const group=(label,items,cls,note)=>{
-    const g=document.createElement("div");g.className="dv-nowgrp"+(cls?" "+cls:"");
-    if(label){const h=document.createElement("span");h.className="dv-label";h.textContent=label;g.append(h)}
-    for(const{x}of items){const btn=document.createElement("button");btn.className="dv-vchip"+(rareCr(x)?" rare":"");
-      btn.setAttribute("aria-pressed","false");btn.textContent=x.name+(note?` · ${note(x)}`:"");
-      btn.setAttribute("aria-label",`${x.name}: mark befriended`);btn.onclick=()=>C.set(slug(x.name),true);g.append(btn)}
-    return g;
-  };
-  if(limited.length)L.append(group("Limited",limited,"limited",x=>closes(x,now)));
-  if(weather.length)L.append(group("If the weather's right",weather,"",x=>`needs ${x.w}`));
-  // the always-out ones are the long list, so they wait behind a tap
-  if(always.length){
-    const det=document.createElement("details");det.className="dv-nowmore";det.open=folds.has("cnow-any:open");
-    det.ontoggle=()=>{det.open?folds.add("cnow-any:open"):folds.delete("cnow-any:open");saveFolds()};
-    const sm=document.createElement("summary");sm.textContent=`${plural(always.length,"more colour")} you can find any time`;
-    det.append(sm,group("",always));L.append(det);
-  }
-  if(!L.childNodes.length){const p=document.createElement("p");p.className="dv-hint";p.textContent="You've befriended everything that's out right now.";L.append(p)}
+  for(const{c,xs}of out){
+    const card=document.createElement("div");card.className="dv-cr now";
+    const h=document.createElement("h4");h.textContent=c.type;
+    const meta=document.createElement("p");meta.className="meta";
+    for(const[lab,val]of[["Feed",c.food],["Feedings",c.feeds],["Where",c.biome]]){if(!val)continue;
+      if(meta.childNodes.length)meta.append(" · ");const b=document.createElement("b");b.textContent=lab+" ";meta.append(b,String(val))}
+    const chips=document.createElement("div");chips.className="dv-vchips";
+    for(const x of xs){const btn=document.createElement("button");btn.className="dv-vchip"+(rareCr(x)?" rare":"");
+      btn.setAttribute("aria-pressed","false");btn.title=whenText(x,c);
+      const note=[x.w?`if ${x.w}`:!anyTime(x)?closes(x,now):"",x.at&&x.at!==c.biome?x.at:""].filter(Boolean).join(" · ");
+      btn.append(shortName(x,c));if(note){const s=document.createElement("small");s.textContent=" · "+note;btn.append(s)}
+      btn.setAttribute("aria-label",`${x.name}${note?" ("+note+")":""}: mark befriended`);btn.onclick=()=>C.set(slug(x.name),true);chips.append(btn)}
+    card.append(h,meta,chips);L.append(card)}
+  if(!out.length){const p=document.createElement("p");p.className="dv-hint";p.textContent="You've befriended everything that's out right now.";L.append(p)}
+}
+
+/* ---------------- critters this week ----------------
+   Sunday to Saturday, the colours out each day and when. The ones out every
+   hour of every day would fill every column, so they're listed once underneath. */
+const winShort=d=>d.length===1&&d[0][0]===0&&d[0][1]===24?"":d.length===1&&d[0][0]===0&&d[0][1]===12?"AM":d.length===1&&d[0][0]===12&&d[0][1]===24?"PM":fmtWin(d);
+const skyShort=w=>/rain/i.test(w)?"if it rains":/clear/i.test(w)?"if it's clear":`if ${w}`;
+$("cw-all").onclick=()=>{folds.has("cweek:all")?folds.delete("cweek:all"):folds.add("cweek:all");saveFolds();renderWeek()};
+function renderWeek(){
+  const all=folds.has("cweek:all"),today=new Date().getDay(),W=$("cw-days");W.innerHTML="";
+  $("cw-all").setAttribute("aria-pressed",all);
+  $("cw-hint").textContent=all?"Every colour, by the day it's out.":"Colours you still need, by the day they're out. Gold ones are rare.";
+  const pool=[];let locked=0;
+  for(const c of CRITTERS){if(!OWNED.includes(c.area))continue;
+    for(const x of c.variants){if(!all&&C.data[slug(x.name)])continue;
+      if(x.q&&st(x.q)!=="d"){locked++;continue}
+      pool.push({c,x})}}
+  const every=pool.filter(({x})=>anyTime(x)&&!x.w),rest=pool.filter(p=>!every.includes(p));
+  $("cw-count").textContent=pool.length?plural(pool.length,"colour"):"";
+  for(let d=0;d<7;d++){
+    const cell=document.createElement("div");cell.className="dv-day"+(d===today?" today":"");
+    const h=document.createElement("h5");h.textContent=DAYS[d];
+    if(d===today){const s=document.createElement("small");s.textContent="today";h.append(s)}
+    cell.append(h);
+    const byType=new Map();
+    for(const p of rest){const win=sched(p.x)[d];if(!win.length)continue;
+      if(!byType.has(p.c))byType.set(p.c,[]);byType.get(p.c).push([p.x,win])}
+    for(const[c,xs]of byType){const line=document.createElement("p");const b=document.createElement("b");b.textContent=c.type+" ";line.append(b);
+      xs.forEach(([x,win],i)=>{const s=document.createElement("span");if(rareCr(x))s.className="rare";
+        s.textContent=[x.name===c.type?"":shortName(x,c),winShort(win),x.w?skyShort(x.w):""].filter(Boolean).join(" ");
+        s.title=whenText(x,c);line.append(i?", ":"",s)});
+      cell.append(line)}
+    if(!byType.size){const p=document.createElement("p");p.textContent=all?"Nothing extra today.":"Nothing new today.";cell.append(p)}
+    W.append(cell)}
+  const ev=$("cw-every");ev.innerHTML="";
+  if(every.length){const g=new Map();for(const{c,x}of every){if(!g.has(c))g.set(c,[]);g.get(c).push(shortName(x,c))}
+    const b=document.createElement("b");b.textContent="Out every day, any time: ";
+    ev.append(b,[...g].map(([c,ns])=>`${c.type} (${ns.join(", ")})`).join("; ")+".")}
+  if(locked)ev.append((ev.childNodes.length?" ":"")+`${plural(locked,"Toon colour")} ${locked===1?"shows":"show"} up once you finish Oswald's "The Spark of Imagination".`);
+  if(!pool.length&&!locked)ev.textContent="You've befriended every colour in the expansions you own.";
 }
 // keep the clock-based list current while the tab is open
 setInterval(()=>{if(!$("pane-critters").hidden)renderNow()},60000);
