@@ -152,8 +152,7 @@ window.PPNav = (function(){
 
         { name:'Game Quest', href:'/side-quests/game-quest.html', indexLabel:'Game Quest',
           note:'The backlog', pages:[
-          { label:'Dreamlight Valley', href:'/side-quests/game-quest/ddv/', note:'Every DDV quest, the to-do list and what is still locked' },
-          { label:'Quest Flow', href:'/side-quests/game-quest/ddv/flow.html', note:'A flowchart of every step to finish a DDV character or quest, in order' },
+          { label:'Dreamlight Valley', href:'/side-quests/game-quest/ddv/', note:'Every DDV quest, the to-do list, the Quest Flow and what is still locked' },
           { label:'LEGO Harry Potter', href:'/side-quests/game-quest/lego-hp/', note:'Years 1–4 and 5–7 to 100%: every level, collectible, character and trophy' },
           /* Hidden for now (Danni, Dec 2026). The page is still there; uncomment
              this and drop `hidden` on its hub card to bring it back.

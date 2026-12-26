@@ -215,6 +215,13 @@ const Q=[
 ["stitch--stitch-s-hobby","Base Game","Stitch","","Stitch's Hobby"],
 ["stitch--making-music","Base Game","Stitch","","Making Music"],
 ["stitch--stitching-memories","Base Game","Stitch","","Stitching Memories"],
+["stitch--the-wish-before-stitchmas","Base Game","Stitch","Stitchmas","The Wish Before Stitchmas"],
+["stitch--stitchmas-surprise-thinking-big","Base Game","Stitch","Stitchmas","Stitchmas Surprise: Thinking Big"],
+["stitch--stitchmas-surprise-the-perfect-catch","Base Game","Stitch","Stitchmas","Stitchmas Surprise: The Perfect Catch"],
+["stitch--stitchmas-surprise-no-snow-no-problem","Base Game","Stitch","Stitchmas","Stitchmas Surprise: No Snow, No Problem"],
+["stitch--stitchmas-surprise-once-upon-a-stitch","Base Game","Stitch","Stitchmas","Stitchmas Surprise: Once Upon a Stitch"],
+["stitch--stitchmas-surprise-fresh-from-the-oven","Base Game","Stitch","Stitchmas","Stitchmas Surprise: Fresh from the Oven"],
+["stitch--merry-stitchmas","Base Game","Stitch","Stitchmas","Merry Stitchmas!"],
 ["olaf--the-great-blizzard","Base Game","Olaf","","The Great Blizzard"],
 ["olaf--a-place-for-joy","Base Game","Olaf","","A Place For Joy"],
 ["olaf--olaf-a-story-to-tell","Base Game","Olaf","","A Story to Tell"],
@@ -709,7 +716,7 @@ for(let i=Q.length-1;i>=0;i--)if(NOT_OWNED_BUNDLES.includes(Q[i][2])||PAST_EVENT
    from the Dreamlight Valley Wiki (Oct 25, 2026). 0 means no friendship
    level (story or realm quests). Storybook Vale and Wishblossom Ranch from
    the same pages on Nov 16, 2026; Lilo, Stitching Memories and The Keepsake
-   Sea from the wiki on Dec 13, 2026. A villager's quest that isn't listed is
+   Sea from the wiki on Dec 13, 2026; Stitchmas on Dec 25, 2026. A villager's quest that isn't listed is
    treated as needing level 10, so the to-do list never suggests one that
    isn't open yet. */
 const FRIEND_REQ={
@@ -752,6 +759,7 @@ const FRIEND_REQ={
   "mulan--wishblossom-fair-riding-demonstration":0,
   "tiana--wishblossom-fair-cooking-competition":0,
   "stitch--stitching-memories":0,
+  "stitch--the-wish-before-stitchmas":0,"stitch--stitchmas-surprise-thinking-big":0,"stitch--stitchmas-surprise-the-perfect-catch":0,"stitch--stitchmas-surprise-no-snow-no-problem":0,"stitch--stitchmas-surprise-once-upon-a-stitch":0,"stitch--stitchmas-surprise-fresh-from-the-oven":0,"stitch--merry-stitchmas":0,
   "merlin--the-floating-festival":0,
   "lilo--operation-good-neighbor":2,
   "lilo--a-fishy-forecast":4,
@@ -810,6 +818,7 @@ const FRIEND_REQ={
 const NEEDS={
   "timon--drawings":["timon"],
   "stitch--stitching-memories":["stitch"],
+  "stitch--the-wish-before-stitchmas":["moana","merlin"],
   "lady--the-spaghetti-incident":["lady"],
   "merlin--a-creepy-crawly-mystery":["pumbaa@10","timon@9","pumbaa--down-to-earth","timon--the-timon-talk"],
   "merlin--the-infestation-finale":["timon--the-infestation-pt-1"],
@@ -1301,7 +1310,7 @@ const STEPS={
   "merlin--the-floating-festival":[3,0,0]
 };
 
-const DEADLINE={"oogie-boogie--let-the-games-begin":"2026-11-04","merlin--the-floating-festival":"2026-12-31"};
+const DEADLINE={"oogie-boogie--let-the-games-begin":"2026-11-04","merlin--the-floating-festival":"2026-12-31","stitch--the-wish-before-stitchmas":"2027-01-08","stitch--stitchmas-surprise-thinking-big":"2027-01-08","stitch--stitchmas-surprise-the-perfect-catch":"2027-01-08","stitch--stitchmas-surprise-no-snow-no-problem":"2027-01-08","stitch--stitchmas-surprise-once-upon-a-stitch":"2027-01-08","stitch--stitchmas-surprise-fresh-from-the-oven":"2027-01-08","stitch--merry-stitchmas":"2027-01-08"};
 /* "Progress further with" someone: the wiki says a quest waits on more of
    their story without naming the quest. Only the Quest Flow uses these
    (pointed at their next quest not done), and only when asked to. */
