@@ -45,6 +45,8 @@
                              1 to 10. Level 0 has no field.
        sidequest/ddv-critters one field per critter colour, keyed by the
                              variant id in CRITTERS below: true once befriended.
+                             "<id>--fed" counts the feedings so far (tapped in
+                             Out right now) and goes once it's befriended.
        sidequest/ddv-daily   one field per row of DAILY (ddv-resources.js),
                              keyed by dailyKey(): the game day it was ticked,
                              e.g. "2026-11-15" (days start at 5 AM), or
@@ -128,6 +130,16 @@
   .dv-glance b{ font-weight: 600; color: var(--ink); }
   .dv-glance .food{ color: var(--ink-soft); font-size: .8rem; }
   .dv-glance .rare{ color: var(--gold-deep); }
+  .dv-fc{ display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; }
+  .dv-fc button{ font: inherit; color: inherit; background: none; border: 0; padding: 2px 3px; margin: 0; cursor: pointer; border-radius: 4px; }
+  .dv-fc .dv-fname{ text-decoration: underline dotted; text-underline-offset: 3px; }
+  .dv-fc button:hover{ background: var(--dv-done-soft); }
+  .dv-pips{ display: inline-flex; gap: 2px; }
+  .dv-pips:disabled{ cursor: default; }
+  .dv-pips:disabled:hover{ background: none; }
+  .dv-pips i{ width: 9px; height: 9px; border: 1.5px solid var(--sage-deep); border-radius: 2px; box-sizing: border-box; }
+  .dv-pips i.on{ background: var(--sage-deep); }
+  .dv-pips i.more{ border-style: dashed; }
   .dv-week{ display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 10px; }
   .dv-day{ grid-column: span 3; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--white); padding: 10px 12px; min-width: 0; }
   .dv-day:nth-child(n+5){ grid-column: span 4; }
@@ -1393,7 +1405,7 @@ function renderCritters(){
         const b=document.createElement("button");b.className="dv-vchip"+(rareCr(x)?" rare":"");b.setAttribute("aria-pressed",on);
         b.textContent=short(x);b.setAttribute("aria-label",x.name+(rareCr(x)?" (rare)":""));
         b.title=whenText(x,c);
-        b.onclick=()=>C.set(id,!on);chips.append(b);
+        b.onclick=()=>{if(!on&&fed(x))C.set(fedKey(x),0);C.set(id,!on)};chips.append(b);
         const li=document.createElement("li");const nb=document.createElement("b");nb.textContent=short(x)+" ";
         li.append(nb,whenText(x,c));if(rareCr(x))li.className="rare";ul.append(li)}
       card.append(h,meta,chips,ul);
@@ -1450,21 +1462,39 @@ function outNow(x,now){
 // "Lobster (Glade of Trust fish also count)" -> "Lobster"
 const foodShort=c=>c.food.replace(/\s*\(.*\)$/,"");
 // one line: the animal, its colours (gold = rare), what it eats
-function glanceRow(c,bits){
+// (with feed, each colour is a button that adds a feeding, and its pips take one back)
+function glanceRow(c,bits,feed){
   const li=document.createElement("li"),b=document.createElement("b");b.textContent=c.type;li.append(b," ");
-  bits.filter(([,txt])=>txt).forEach(([x,txt],i)=>{const s=document.createElement("span");if(rareCr(x))s.className="rare";s.textContent=txt;s.title=whenText(x,c);li.append(i?", ":"",s)});
+  bits.filter(([,txt])=>txt||feed).forEach(([x,txt],i)=>{li.append(i?", ":"",feed?feedChip(x,c,txt||"Plain"):Object.assign(document.createElement("span"),{className:rareCr(x)?"rare":"",textContent:txt,title:whenText(x,c)}))});
   const fd=document.createElement("span");fd.className="food";fd.textContent=" · "+foodShort(c);li.append(fd);
   return li;
 }
+/* Feedings: tap a colour each time you feed it. When it's had its usual number
+   (c.feeds) it's ticked as befriended; where the wiki gives no number the pips
+   just keep going, and you tick it in the cards below. */
+const fedKey=x=>slug(x.name)+"--fed";
+const fed=x=>+C.data[fedKey(x)]||0;
+function feedOnce(x,c,d){const n=Math.max(0,fed(x)+d);
+  if(d>0&&c.feeds&&n>=c.feeds){C.set(fedKey(x),0);C.set(slug(x.name),true);return}
+  C.set(fedKey(x),n)}
+function feedChip(x,c,txt){const n=fed(x),of=c.feeds?` of ${c.feeds}`:"";
+  const w=document.createElement("span");w.className="dv-fc"+(rareCr(x)?" rare":"");w.title=whenText(x,c);
+  const nb=document.createElement("button");nb.type="button";nb.className="dv-fname";nb.textContent=txt;
+  nb.setAttribute("aria-label",`${x.name}: add a feeding (${n}${of} so far)`);nb.onclick=()=>feedOnce(x,c,1);
+  const pb=document.createElement("button");pb.type="button";pb.className="dv-pips";pb.disabled=!n;
+  pb.setAttribute("aria-label",`${x.name}: take a feeding back (${n}${of})`);pb.onclick=()=>feedOnce(x,c,-1);
+  const tot=c.feeds||n+1;
+  for(let i=0;i<tot;i++){const p=document.createElement("i");if(i<n)p.className="on";else if(!c.feeds)p.className="more";pb.append(p)}
+  w.append(nb,pb);return w}
 const colourName=(x,c)=>x.name===c.type?"":shortName(x,c);
 // what you still need that's out now, one line per animal
 function renderNow(){
   const now=new Date(),L=$("cn-list");L.innerHTML="";
-  $("cn-when").textContent=`Still to befriend, out now (${DAYS[now.getDay()]} ${now.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}), and what they eat.`;
+  $("cn-when").textContent=`Still to befriend, out now (${DAYS[now.getDay()]} ${now.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}), and what they eat. Tap one each time you feed it; once its squares are full it's befriended. Tap the squares to take one back.`;
   let n=0;
   for(const c of CRITTERS){if(!OWNED.includes(c.area))continue;
     const xs=c.variants.filter(x=>!C.data[slug(x.name)]&&outNow(x,now));if(!xs.length)continue;
-    n+=xs.length;L.append(glanceRow(c,xs.map(x=>[x,[colourName(x,c),x.w?skyShort(x.w):""].filter(Boolean).join(" ")])))}
+    n+=xs.length;L.append(glanceRow(c,xs.map(x=>[x,[colourName(x,c),x.w?skyShort(x.w):""].filter(Boolean).join(" ")]),true))}
   $("cn-count").textContent=n?plural(n,"colour"):"";
   if(!n){const li=document.createElement("li");li.textContent="You've befriended everything that's out right now.";L.append(li)}
 }
