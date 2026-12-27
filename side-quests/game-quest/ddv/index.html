@@ -960,8 +960,9 @@ function plan(){
   // storylines, in order; loose() quests are one quest each
   const lines=[];
   for(const g of byChar){const m=new Map();
-    for(const r of g.rows){if(!playable(r)||st(r[0])==="d")continue;
-      const k=loose(r)||glitched(r[0])?r[0]:r[3];if(!m.has(k)){m.set(k,[]);lines.push(m.get(k))}m.get(k).push(r)}}
+    // glitched quests are left out, so nothing suggests them or counts on them
+    for(const r of g.rows){if(!playable(r)||st(r[0])==="d"||glitched(r[0]))continue;
+      const k=loose(r)?r[0]:r[3];if(!m.has(k)){m.set(k,[]);lines.push(m.get(k))}m.get(k).push(r)}}
   const B=new Map(),line=new Map();
   for(const L of lines)for(const r of L){B.set(r,blockers(r));line.set(r,L)}
   // quests waiting on r directly: the next in its storyline, and anything
@@ -1035,7 +1036,7 @@ function autoTodos(P){
   const out=[],have=Object.values(T).filter(v=>v&&v.t),gone=id=>!!T[id],ids=new Set();
   const push=(id,v)=>{if(!gone(id)&&!ids.has(id)){ids.add(id);out.push([id,v])}};
   // quests in progress, or noted, wherever they are
-  for(const r of Q)if(onPlate(r)&&!have.some(v=>v.q===r[0]))
+  for(const r of Q)if(onPlate(r)&&!glitched(r[0])&&!have.some(v=>v.q===r[0]))
     push("a-q-"+r[0],{t:`${st(r[0])==="p"?"Finish":"Start"} ${title(r)}`,g:"quest",q:r[0]});
   const fl=new Map();
   for(const F of P.fronts){const r=F.r;
@@ -1098,7 +1099,7 @@ const quickCost=id=>{const x=STEPS[id];return x?x[0]+x[1]*8+x[2]/10:null};
 function quickPicks(){
   const seen=new Set(),out=[];
   const add=r=>{if(!r||seen.has(r)||st(r[0])==="d"||!playable(r))return;seen.add(r);out.push({r,c:quickCost(r[0]),p:st(r[0])==="p"})};
-  for(const r of Q)if(onPlate(r))add(r);
+  for(const r of Q)if(onPlate(r)&&!glitched(r[0]))add(r);
   return out.filter(x=>x.c!==null).sort((a,b)=>(a.c-b.c)||(b.p-a.p)||a.r[4].localeCompare(b.r[4]));
 }
 function renderQuick(P){
@@ -1113,8 +1114,8 @@ function renderTodo(){
   const box=$("todo-groups");box.innerHTML="";
   const stored=new Set(Object.keys(T)),P=plan();
   renderHang(P);renderQuick(P);
-  // a saved quest suggestion waits, unshown, while the quest isn't open yet (a villager to meet, a level, or another quest first)
-  const onHold=v=>{if(v.g!=="quest"||!v.q||st(v.q))return false;const r=Q.find(x=>x[0]===v.q);return !!r&&blockers(r).length>0};
+  // a saved quest suggestion waits, unshown, while the quest is glitched or isn't open yet (a villager to meet, a level, or another quest first)
+  const onHold=v=>{if(v.g!=="quest"||!v.q)return false;if(glitched(v.q))return true;if(st(v.q))return false;const r=Q.find(x=>x[0]===v.q);return !!r&&blockers(r).length>0};
   const all=[...Object.entries(T).filter(([,v])=>v&&v.t&&!onHold(v)),...autoTodos(P)].map(([id,v])=>{
     const auto=autoDone(v,P),done=!!v.d||!!auto,mine=!v.g||v.g==="mine",x=done||mine?{w:0,quests:new Set(),cost:1}:worth(v,P);
     const soon=!done&&!!v.q&&!!DEADLINE[v.q]&&daysLeft(v.q)<=14;
