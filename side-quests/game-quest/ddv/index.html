@@ -956,12 +956,18 @@ function blockers(r){
   }else if(vl&&metV(vl)){const need=FRIEND_REQ[r[0]],n=need===undefined?MAX_LEVEL:need;if(lvl(vl.k)<n)out.push({f:vl.k,l:n})}
   return out;
 }
+/* An expansion with a glitched quest is stalled (Storybook Vale, while Flynn
+   Rider's main story is stuck): its quests still show, but count for nothing
+   when ranking what to do next, so they sink below everything else. */
+const stalledSet=()=>new Set(Q.filter(r=>glitched(r[0])&&st(r[0])!=="d").map(r=>r[1]));
+const liveCount=(P,rows)=>{let n=0;for(const r of rows)if(!P.stalled.has(r[1]))n++;return n};
 function plan(){
   // storylines, in order; loose() quests are one quest each
-  const lines=[];
+  const lines=[],stalled=stalledSet();
   for(const g of byChar){const m=new Map();
-    for(const r of g.rows){if(!playable(r)||st(r[0])==="d")continue;
-      const k=loose(r)||glitched(r[0])?r[0]:r[3];if(!m.has(k)){m.set(k,[]);lines.push(m.get(k))}m.get(k).push(r)}}
+    // glitched quests are left out, so nothing suggests them or counts on them
+    for(const r of g.rows){if(!playable(r)||st(r[0])==="d"||glitched(r[0]))continue;
+      const k=loose(r)?r[0]:r[3];if(!m.has(k)){m.set(k,[]);lines.push(m.get(k))}m.get(k).push(r)}}
   const B=new Map(),line=new Map();
   for(const L of lines)for(const r of L){B.set(r,blockers(r));line.set(r,L)}
   // quests waiting on r directly: the next in its storyline, and anything
@@ -982,15 +988,15 @@ function plan(){
   for(const L of lines){const r=L[0],bs=B.get(r);
     if(bs.some(b=>b.q||b.p||b.x))continue;
     fronts.push({r,bs:bs.filter(b=>b.f||b.u||b.a),leads:leads(r)})}
-  return{fronts,leads};
+  return{fronts,leads,stalled};
 }
 /* A to-do's worth: the quests it leads to, shared out between blockers. */
 function worth(v,P){
   const quests=new Set();let w=0,cost=1;
-  const take=(F,share)=>{for(const r of F.leads)quests.add(r);w+=F.leads.size*share};
+  const take=(F,share)=>{for(const r of F.leads)quests.add(r);w+=liveCount(P,F.leads)*share};
   if(v.q){const r=Q.find(x=>x[0]===v.q);if(!r||st(r[0])==="d")return{w:0,quests,cost};
     const F=P.fronts.find(F=>F.r===r);
-    if(F&&!F.bs.length)take(F,1);else{const s=P.leads(r);for(const x of s)quests.add(x);w=s.size}
+    if(F&&!F.bs.length)take(F,1);else{const s=P.leads(r);for(const x of s)quests.add(x);w=liveCount(P,s)}
     cost=st(r[0])==="p"?COST.finish:COST.start}
   else if(v.f){const L=lvl(v.f.k);
     for(const F of P.fronts){const b=F.bs.find(b=>b.f===v.f.k&&b.l<=v.f.l);if(b)take(F,1/F.bs.length)}
@@ -1035,7 +1041,7 @@ function autoTodos(P){
   const out=[],have=Object.values(T).filter(v=>v&&v.t),gone=id=>!!T[id],ids=new Set();
   const push=(id,v)=>{if(!gone(id)&&!ids.has(id)){ids.add(id);out.push([id,v])}};
   // quests in progress, or noted, wherever they are
-  for(const r of Q)if(onPlate(r)&&!have.some(v=>v.q===r[0]))
+  for(const r of Q)if(onPlate(r)&&!glitched(r[0])&&!have.some(v=>v.q===r[0]))
     push("a-q-"+r[0],{t:`${st(r[0])==="p"?"Finish":"Start"} ${title(r)}`,g:"quest",q:r[0]});
   const fl=new Map();
   for(const F of P.fronts){const r=F.r;
@@ -1075,7 +1081,7 @@ function hangPicks(P){
   const need=new Map();
   for(const F of P.fronts)for(const b of F.bs)if(b.f){
     const s=need.get(b.f)||{w:0,l:MAX_LEVEL,qs:new Set()};
-    s.w+=F.leads.size/F.bs.length;s.l=Math.min(s.l,b.l);for(const r of F.leads)s.qs.add(r);need.set(b.f,s)}
+    s.w+=liveCount(P,F.leads)/F.bs.length;s.l=Math.min(s.l,b.l);for(const r of F.leads)s.qs.add(r);need.set(b.f,s)}
   return VILLAGERS.filter(v=>metV(v)&&lvl(v.k)<MAX_LEVEL).map(v=>{
     const s=need.get(v.k),L=lvl(v.k);
     return{v,L,to:s?s.l:null,n:s?s.qs.size:0,score:s?s.w/Math.max(1,s.l-L):0}})
@@ -1096,10 +1102,10 @@ function renderHang(P){
    tie, since it's under way. The to-do list still ranks by what a quest opens. */
 const quickCost=id=>{const x=STEPS[id];return x?x[0]+x[1]*8+x[2]/10:null};
 function quickPicks(){
-  const seen=new Set(),out=[];
-  const add=r=>{if(!r||seen.has(r)||st(r[0])==="d"||!playable(r))return;seen.add(r);out.push({r,c:quickCost(r[0]),p:st(r[0])==="p"})};
-  for(const r of Q)if(onPlate(r))add(r);
-  return out.filter(x=>x.c!==null).sort((a,b)=>(a.c-b.c)||(b.p-a.p)||a.r[4].localeCompare(b.r[4]));
+  const seen=new Set(),out=[],stalled=stalledSet();
+  const add=r=>{if(!r||seen.has(r)||st(r[0])==="d"||!playable(r))return;seen.add(r);out.push({r,c:quickCost(r[0]),p:st(r[0])==="p",s:stalled.has(r[1])})};
+  for(const r of Q)if(onPlate(r)&&!glitched(r[0]))add(r);
+  return out.filter(x=>x.c!==null).sort((a,b)=>(a.s-b.s)||(a.c-b.c)||(b.p-a.p)||a.r[4].localeCompare(b.r[4]));
 }
 function renderQuick(P){
   const el=$("quick");if(!el)return;
@@ -1113,8 +1119,8 @@ function renderTodo(){
   const box=$("todo-groups");box.innerHTML="";
   const stored=new Set(Object.keys(T)),P=plan();
   renderHang(P);renderQuick(P);
-  // a saved quest suggestion waits, unshown, while the quest isn't open yet (a villager to meet, a level, or another quest first)
-  const onHold=v=>{if(v.g!=="quest"||!v.q||st(v.q))return false;const r=Q.find(x=>x[0]===v.q);return !!r&&blockers(r).length>0};
+  // a saved quest suggestion waits, unshown, while the quest is glitched or isn't open yet (a villager to meet, a level, or another quest first)
+  const onHold=v=>{if(v.g!=="quest"||!v.q)return false;if(glitched(v.q))return true;if(st(v.q))return false;const r=Q.find(x=>x[0]===v.q);return !!r&&blockers(r).length>0};
   const all=[...Object.entries(T).filter(([,v])=>v&&v.t&&!onHold(v)),...autoTodos(P)].map(([id,v])=>{
     const auto=autoDone(v,P),done=!!v.d||!!auto,mine=!v.g||v.g==="mine",x=done||mine?{w:0,quests:new Set(),cost:1}:worth(v,P);
     const soon=!done&&!!v.q&&!!DEADLINE[v.q]&&daysLeft(v.q)<=14;
