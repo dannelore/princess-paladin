@@ -439,6 +439,33 @@ return {
       ], done:"All ten done." }
   ],
 
+  /* ---- "Where are you?" ----
+     The picker lists every level, then every area above, then the rest.
+     places{} says which spot a token's place (or an extras panel) belongs
+     to: an area's id, or a spot's name. A place that isn't listed and isn't
+     an area gets a spot of its own. The row still shows the place IGN gives.
+     The others say which spot sells what: reds (Red Bricks), chars
+     (characters), years (the yearly basement brick), counters by id. */
+  spots: {
+    places: {
+      "Hidden in the alleys": "Diagon & Knockturn Alley", "Diagon Alley": "Diagon & Knockturn Alley",
+      "Bonus level 11": "Gringotts bonus levels",
+      "Gryffindor Common Room": "gry", "Gryffindor Dorm Room": "gry",
+      "Hufflepuff Common Room": "huff", "Hufflepuff Dorm Room": "huff", "Hufflepuff Entryway": "huff",
+      "Ravenclaw Common Room": "raven", "Ravenclaw Dorm Room": "raven", "Ravenclaw Tower": "raven",
+      "Slytherin Common Room": "slyth", "Slytherin Entryway": "slyth",
+      "Muggle Artifacts Area": "muggle", "Boys' Restroom": "restroom", "Restroom Hallway": "restroom",
+      "Restricted Section": "library", "Charms Lesson Area": "charms", "Charms Lesson Area (the second one)": "charms",
+      "DADA Lesson Area": "dada", "Potions Lesson Area": "potions", "Transfiguration Lesson Area": "transfig",
+      "Courtyard": "courtyards", "Grassy Courtyard": "courtyards", "Pendulum Tower Courtyard": "pendulum",
+      "Owlery Tower": "owlery", "Flying Lesson Area": "flying", "Forest Pathway": "forest",
+      "Hagrid's Pumpkin Patch": "pumpkin", "Quidditch Area": "quidditch", "Quidditch Tent Area": "quidditch", "The Lake": "lake",
+      "Dorm Room": "Not sure where", "Gear Room": "Not sure where", "IGN doesn't say": "Not sure where"
+    },
+    reds: "Diagon & Knockturn Alley", chars: "Diagon & Knockturn Alley", years: "Diagon & Knockturn Alley",
+    counters: { shopGold: "Diagon & Knockturn Alley" }
+  },
+
   /* ---- the Collectibles list ----
      When each find can be had and what it takes, worked out from IGN's
      level pages (Part 2 of each) and its character pages.
