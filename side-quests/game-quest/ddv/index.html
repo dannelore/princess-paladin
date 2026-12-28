@@ -753,24 +753,32 @@ function moveSubQuests(id,s){
    don't follow on. A quest whose note says it's glitched is never ticked for you:
    the story carries on past it in game, but it can't be finished. Anything you've set
    In progress is left alone too: some quests run alongside the next one (A Hoot
-   and a Half), so In progress there is on purpose. */
+   and a Half), so In progress there is on purpose. So is a quest marked Not
+   unlocked, or one that needs a higher friendship level than the villager has.
+   A quest that starts by itself when you open a Storybook Vale area (AREAS)
+   begins a fresh run: areas open in any order, so nothing before it is ticked.
+   This only happens when you tap a quest (with Undo), never on a sync, so a
+   quest you untick stays unticked. */
 const glitched=id=>/glitch/i.test(nt(id));
+const AREA_START=new Set(Object.values(AREAS).map(a=>a.q));
 function doneBefore(r,s="d"){
   // quests that start during another all start at once, so starting one says nothing about the rest
   if(loose(r)||(s==="p"&&SUB_PARENT[r[0]]))return[];
   const rows=byChar.find(g=>g.exp===r[1]&&g.ch===r[2]).rows,prev=[];
-  for(const x of rows.slice(0,rows.indexOf(r))){const id=x[0];
-    if(x[3]!==r[3]||st(id)==="d"||loose(x)||glitched(id)||st(id)==="p")continue;
+  // start from the nearest area-opened quest at or before this one
+  const at=rows.indexOf(r);let from=0;for(let j=at;j>=0;j--)if(AREA_START.has(rows[j][0])){from=j;break}
+  for(const x of rows.slice(from,at)){const id=x[0];
+    if(x[3]!==r[3]||st(id)==="d"||loose(x)||glitched(id)||st(id)==="p"||st(id)==="l")continue;
+    const v=villagerOf(x);if(v&&(FRIEND_REQ[id]||0)>lvl(v.k))continue;
     prev.push([id,{s:st(id),n:nt(id)}]);
     S={...S,[id]:{...(S[id]||{}),s:"d"}};
     if(/^locked/i.test(nt(id)))delete S[id].n; // a "Locked: …" note is stale once it's done
     write(id)}
   return prev;
 }
-// Saved progress from before these rules: catch the earlier quests up, start or finish
-// sub-quests still Locked under a quest that's started (marked Done as an earlier quest,
+// On every sync: start or finish sub-quests still Locked under a quest that's started (marked Done as an earlier quest,
 // or started before they were listed), and drop "Locked: …" notes left on quests that aren't
-function catchUp(){let n=0;for(const r of Q){const s=st(r[0]);if(s==="p"||s==="d")n+=doneBefore(r,s).length}
+function catchUp(){let n=0;
   for(const[p,subs]of Object.entries(SUB_QUESTS)){const s=st(p);if(s!=="p"&&s!=="d")continue;
     for(const sid of subs){if(st(sid)!=="l"||!Q.some(r=>r[0]===sid))continue;
       S={...S,[sid]:{...S[sid],s}};if(/^locked/i.test(nt(sid)))delete S[sid].n;write(sid);n++}}
