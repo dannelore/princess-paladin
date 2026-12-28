@@ -494,6 +494,21 @@ return {
       ], done:"All fourteen done." }
   ],
 
+  /* ---- "Where are you?" ---- same shape as in data-1-4.js */
+  spots: {
+    places: {
+      "Gryffindor Common Room": "gry", "Aguamenti Classroom": "charms", "DADA Classroom": "dada",
+      "Herbology Courtyard": "herbology", "Herbology Greenhouse": "herbology", "The grounds": "grounds",
+      "Hogsmeade Path": "village", "Hogsmeade Path (Winter)": "village", "Hogsmeade Village": "village", "School Path": "village",
+      "London": "london", "King's Cross": "london", "Café": "london", "Café kitchen": "london",
+      "Leaky Cauldron": "leaky", "Madam Malkin's": "diagon", "Weasleys' Wizard Wheezes": "diagon", "Borgin & Burkes": "knockturn",
+      "Campsite": "campsite", "Campsite (Cliff)": "campsite", "Campsite (Gate)": "campsite",
+      "Campsite (River)": "campsite", "Campsite (Snow)": "campsite", "Campsite (Tent)": "campsite"
+    },
+    reds: "The Red Brick shop", chars: "diagon",
+    counters: { bbGold: "knockturn" }
+  },
+
   /* ---- the Collectibles list ----
      When each find can be had and what it takes, from IGN's crest, student,
      brick and character pages. Same shape as in data-1-4.js:
