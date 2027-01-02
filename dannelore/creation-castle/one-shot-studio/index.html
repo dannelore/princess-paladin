@@ -1,79 +1,110 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex, nofollow">
-  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-  <meta name="theme-color" content="#111722"><meta name="description" content="Danni's formula-led one-shot workshop for drafting, balancing, and reusing D&D adventures.">
-  <title>Danni's One-Shot Studio</title><link rel="stylesheet" href="styles.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>One-Shot Studio — Princess &amp; Paladin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,500;0,600;0,700;1,500&family=Princess+Sofia&family=Ubuntu:ital,wght@0,300;0,400;0,500;1,400&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/pp.css">
+<link rel="stylesheet" href="/assets/themes/dannelore.css">
+<link rel="stylesheet" href="styles.css?v=2">
 </head>
-<body>
-  <div class="app-shell">
-    <aside class="sidebar">
-      <a class="brand" href="#home" aria-label="Danni's One-Shot Studio home"><span class="brand-mark">d20</span><span><b>ONE-SHOT</b><small>STUDIO BY DANNI</small></span></a>
-      <div class="side-label">WORKSPACE</div>
-      <nav class="side-nav" aria-label="Main navigation">
-        <button class="nav-item active" data-view="home"><span>✦</span>New adventure</button>
-        <button class="nav-item" data-view="library"><span>▤</span>Adventure library <em id="library-count">0</em></button>
-        <button class="nav-item" data-view="templates"><span>◫</span>Templates</button>
-        <button class="nav-item" data-view="formula"><span>⌘</span>Formula & balance</button>
-        <button class="nav-item" data-view="rules"><span>▤</span>Rules reference</button>
-        <a class="nav-item nav-home" href="/dannelore/"><span>♕</span>Princess &amp; Paladin</a>
-      </nav>
-      <div class="sidebar-bottom"><div class="source-badge"><i></i><span><b>Formula v1</b><small>AUTHORITATIVE WORKFLOW</small></span></div><p>Game mechanics and monsters follow SRD 5.1.</p><footer class="pp-footer studio-account"></footer></div>
-    </aside>
-    <main class="main-area">
-      <header class="topbar"><div class="crumb"><span>WORKSHOP</span><b id="crumb-title">New adventure</b></div><div class="top-actions"><span class="autosave" id="autosave">Ready when you are</span><button class="button button-ghost" id="save-top">Save draft</button><button class="avatar" aria-label="Danni">D</button></div></header>
-      <section class="view active" id="view-home">
-        <div class="welcome"><div><div class="eyebrow">YOUR REUSABLE D&amp;D WORKFLOW</div><h1>Build a one-shot<br><span>with a spine.</span></h1><p>Give the idea its shape. The Studio lays out the formula, leaves the writing in your hands, and checks encounter budgets on a separate track.</p></div><div class="welcome-stamp"><span>FORMULA</span><b>01</b><small>HOOK → CLIMAX</small></div></div>
-        <div class="step-head"><div><span class="step-number">01</span><div><h2>Start with the premise</h2><p>These details shape your draft and stay editable.</p></div></div><button class="text-button" id="open-templates">Choose a template ↗</button></div>
-        <form id="starter-form" class="starter-grid">
-          <label class="field field-wide"><span>Premise <b>*</b></span><textarea id="premise" rows="3" placeholder="A traveling bell-tower rings from an empty valley, and every dawn one more village loses its name…" required></textarea><small>One or two sentences is plenty to get started.</small></label>
-          <label class="field"><span>Level range</span><div class="inline-fields"><select id="level-min"></select><i>to</i><select id="level-max"></select></div></label>
-          <label class="field"><span>Party size</span><select id="party-size"><option value="3">3 characters</option><option value="4" selected>4 characters</option><option value="5">5 characters</option><option value="6">6 characters</option></select></label>
-          <label class="field"><span>Setting</span><input id="setting" placeholder="e.g. isolated coastal village"></label>
-          <label class="field"><span>Tone</span><input id="tone" placeholder="e.g. eerie, hopeful, darkly funny"></label>
-          <label class="field field-wide"><span>Hooks &amp; must-include elements</span><textarea id="hooks" rows="2" placeholder="Quest giver, image, twist, monster, taboo, or anything you already know belongs."></textarea></label>
-          <label class="field"><span>Desired runtime</span><select id="runtime"><option value="150">2½ hours</option><option value="180">3 hours</option><option value="210" selected>3½ hours (Formula v1 default)</option><option value="240">4 hours</option><option value="270">4½ hours</option><option value="300">5 hours</option><option value="custom">Custom…</option></select></label>
-          <label class="field" id="custom-runtime-wrap" hidden><span>Custom runtime (minutes)</span><input id="custom-runtime" type="number" min="60" step="15" value="210"></label>
-          <div class="form-foot field-wide"><div class="form-note"><span>✦</span><p><b>Two real combats are built in.</b><br>Extra scenes add time; the draft never silently cuts content to fit.</p></div><button type="submit" class="button button-primary">Create adventure draft <span>→</span></button></div>
-        </form>
-        <div class="home-footer"><span>BUILT AROUND DANNI ONE-SHOT FORMULA V1</span><span>YOUR ADVENTURES SYNC TO EVERY DEVICE YOU SIGN IN ON</span></div>
-      </section>
-      <section class="view" id="view-editor"><div id="editor-mount"></div></section>
-      <section class="view" id="view-library"><div class="page-heading"><div><div class="eyebrow">YOUR WORKSHOP</div><h1>Adventure library</h1><p>Search old drafts, open one to revise it, or compare two versions side by side.</p></div><button class="button button-primary" id="new-from-library">＋ New draft</button></div><div class="library-tools"><label class="search"><span>⌕</span><input id="library-search" placeholder="Search titles, premises, settings…"></label><select id="library-sort" aria-label="Sort adventures"><option value="updated">Recently updated</option><option value="title">Title A–Z</option><option value="runtime">Runtime</option></select><button class="button button-ghost" id="compare-button" disabled>Compare <span id="compare-count">0/2</span></button></div><div class="library-grid" id="library-grid"></div><div id="library-empty" class="empty-state" hidden><span>◌</span><h3>No saved adventures yet</h3><p>Your drafts will appear here after you save them.</p></div></section>
-      <section class="view" id="view-templates"><div class="page-heading"><div><div class="eyebrow">START WITH A SHAPE</div><h1>Reusable templates</h1><p>Each template keeps the required spine and leaves the fictional content fresh.</p></div></div><div class="template-grid" id="template-grid"></div><div class="principle-strip"><span>01 / STRUCTURE</span><p>Templates are drafting aids. <b>Formula v1 remains authoritative</b> when a template and the formula differ.</p><button class="button button-ghost" data-go="formula">Review the formula →</button></div></section>
-      <section class="view" id="view-formula"><div class="page-heading"><div><div class="eyebrow">THE RULES THAT SHAPE EACH DRAFT</div><h1>Formula &amp; balance</h1><p>Formula v1 governs adventure structure and pacing. <button class="text-button" data-go="rules">SRD 5.1</button> governs game mechanics and monster selection.</p></div><span class="source-pill">Danni One-Shot Formula v1</span></div><div class="formula-layout"><div class="formula-main"><article class="formula-card"><div class="card-kicker">THE FIXED ADVENTURE SPINE</div><h2>Structure first. Story second.</h2><ol class="spine-list"><li><b>Cover &amp; Using This Adventure</b><small>Title, party, prep, conventions</small></li><li><b>History / Background</b><small>DM-only truth and stakes</small></li><li class="required"><b>I. Call to Adventure</b><small>Explicit hook, objective, actionable lead</small></li><li><b>II. Investigation / Exploration</b><small>Agency, more than one route, failure-forward clues</small></li><li class="required"><b>III. First Combat</b><small>Moderate budget; changes the information state</small></li><li><b>IV. Escalation / Discovery / Preparation</b><small>Changes understanding, stakes, place, or tactics</small></li><li class="required"><b>V. Climactic Combat</b><small>High budget; distinct mechanic beyond attack trading</small></li><li><b>VI–VII. Reveal, Conclusion &amp; Rewards</b><small>Answer the central question; state consequences and rewards</small></li><li><b>Appendices</b><small>Stat blocks, key NPCs, special rules</small></li></ol></article><article class="formula-card"><div class="card-kicker">NON-NEGOTIABLES</div><div class="rule-grid"><div><i>01</i><b>Two actual combats</b><p>A chase, trap, or possible fight does not count as one of the two.</p></div><div><i>02</i><b>Clues survive failed rolls</b><p>Checks add leverage or detail; they do not gate the only route forward.</p></div><div><i>03</i><b>Runtime is additive</b><p>Extra scenes, puzzles, and fights increase the advertised runtime.</p></div><div><i>04</i><b>Original fiction</b><p>Reference adventures teach form, not reusable names, plots, or lore.</p></div></div></article></div><aside class="balance-card"><div class="balance-mark">d20</div><div class="card-kicker">SEPARATE BALANCE ENGINE</div><h2>Check the encounter math.</h2><p>These 2024 XP budgets are Formula v1 planning targets. Use SRD 5.1 for creature XP and stat blocks.</p><label class="field"><span>Party level</span><select id="balance-level"></select></label><label class="field"><span>Number of PCs</span><select id="balance-party"><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option></select></label><div class="budget-result" id="budget-result"></div><div class="balance-note"><b>Review flags</b><ul><li>Combat One: aim for 80–100% of moderate.</li><li>Combat Two: aim for 80–100% of high.</li><li>Review burst damage, creatures above party level, enemy count, and stat-block complexity.</li></ul></div><div class="formula-foot">Budgets are XP envelopes—not a guarantee of safety. Use the formula’s CR, burst-damage, and usability checks too.</div></aside></div></section>
+<body class="pp-dannelore" data-nav-eyebrow="Princess" data-nav-title="One-Shot Studio">
 
-      <section class="view" id="view-rules">
-        <div class="page-heading"><div><h1>Rules reference</h1><p>System Reference Document 5.1 is the Studio’s source for game mechanics and monsters.</p></div><a class="button button-primary" href="rules/SRD-OGL_V5.1.pdf" target="_blank" rel="noopener">Open SRD 5.1 PDF</a></div>
-        <article class="formula-card">
-          <h2>Monster catalog</h2>
-          <p>Build encounters with monsters from SRD 5.1. Use the published stat blocks, challenge ratings, and XP. Record the source page and label any homebrew creature or stat change.</p>
-          <ul class="rules-index" aria-label="Monster catalog by letter"><li><a href="rules/SRD-OGL_V5.1.pdf#page=261" target="_blank" rel="noopener">A</a> <small>p. 261</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=265" target="_blank" rel="noopener">B</a> <small>p. 265</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=267" target="_blank" rel="noopener">C</a> <small>p. 267</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=269" target="_blank" rel="noopener">D</a> <small>p. 269</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=305" target="_blank" rel="noopener">E</a> <small>p. 305</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=309" target="_blank" rel="noopener">F–G</a> <small>p. 309</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=319" target="_blank" rel="noopener">H</a> <small>p. 319</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=323" target="_blank" rel="noopener">I</a> <small>p. 323</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=324" target="_blank" rel="noopener">K</a> <small>p. 324</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=325" target="_blank" rel="noopener">L</a> <small>p. 325</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=329" target="_blank" rel="noopener">M</a> <small>p. 329</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=335" target="_blank" rel="noopener">N</a> <small>p. 335</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=336" target="_blank" rel="noopener">O</a> <small>p. 336</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=340" target="_blank" rel="noopener">P</a> <small>p. 340</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=341" target="_blank" rel="noopener">R</a> <small>p. 341</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=343" target="_blank" rel="noopener">S</a> <small>p. 343</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=350" target="_blank" rel="noopener">T</a> <small>p. 350</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=351" target="_blank" rel="noopener">U</a> <small>p. 351</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=352" target="_blank" rel="noopener">V</a> <small>p. 352</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=354" target="_blank" rel="noopener">W</a> <small>p. 354</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=356" target="_blank" rel="noopener">X–Z</a> <small>p. 356</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=366" target="_blank" rel="noopener">Miscellaneous creatures</a> <small>p. 366</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=395" target="_blank" rel="noopener">NPC stat blocks</a> <small>p. 395</small></li></ul>
-        </article>
-        <article class="formula-card">
-          <h2>Find a rule</h2>
-          <p>Search the PDF for a specific spell, monster, item, or rule.</p>
-          <ul class="rules-index"><li><a href="rules/SRD-OGL_V5.1.pdf#page=76" target="_blank" rel="noopener">Ability checks and saving throws</a> <small>p. 76</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=86" target="_blank" rel="noopener">Exploration and environment</a> <small>p. 86</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=90" target="_blank" rel="noopener">Combat and initiative</a> <small>p. 90</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=100" target="_blank" rel="noopener">Spellcasting</a> <small>p. 100</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=195" target="_blank" rel="noopener">Traps</a> <small>p. 195</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=206" target="_blank" rel="noopener">Magic items</a> <small>p. 206</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=254" target="_blank" rel="noopener">Monster statistics and challenge rating</a> <small>p. 254</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=358" target="_blank" rel="noopener">Conditions</a> <small>p. 358</small></li></ul>
-          <p><a href="rules/SRD-OGL_V5.1.pdf" download>Download the supplied PDF</a> · <a href="rules/SRD-OGL_V5.1.pdf#page=1" target="_blank" rel="noopener">Open Gaming License and credits</a></p>
-        </article>
-        <article class="formula-card">
-          <h2>Using the SRD in an adventure</h2>
-          <p>Verify published mechanics, stat blocks, spells, and items against SRD 5.1. Cite the section and page for key rulings. Label original mechanics and deliberate changes as house rules.</p>
-          <p>Danni One-Shot Formula v1 governs adventure structure and pacing. The Studio uses its 2024 XP budgets as planning targets. Use SRD 5.1 for creature XP and verify each stat block before play.</p>
-        </article>
-      </section>
-      <section class="view" id="view-compare"><div class="page-heading"><div><div class="eyebrow">SIDE BY SIDE</div><h1>Compare drafts</h1><p>Compare the premise, pacing, combat math, or any two saved versions.</p></div><button class="button button-ghost" data-go="library">← Back to library</button></div><div id="compare-mount" class="compare-grid"></div></section>
-    </main>
+<header class="pp-wrap pp-hero">
+  <div class="pp-emblem">
+    <!-- Tiara -->
+    <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M8 44 L4 20 L20 32 L32 12 L44 32 L60 20 L56 44 Z" fill="#E87CA6" stroke="#9C7440" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M8 44 H56" stroke="#9C7440" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="32" cy="10" r="3.5" fill="#9C7440"/>
+      <circle cx="4" cy="18" r="3" fill="#9C7440"/>
+      <circle cx="60" cy="18" r="3" fill="#9C7440"/>
+    </svg>
+    <!-- Sword -->
+    <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <g transform="translate(16,0)">
+        <path d="M16 2 L20 6 L20 40 L16 46 L12 40 L12 6 Z" fill="#B23A3A" stroke="#7C1F2A" stroke-width="1.5" stroke-linejoin="round"/>
+        <rect x="6" y="40" width="20" height="5" rx="1.5" fill="#9C7440" stroke="#7C5B30" stroke-width="1.2"/>
+        <rect x="14" y="45" width="4" height="15" rx="1.5" fill="#7C1F2A"/>
+        <circle cx="16" cy="60" r="3.4" fill="#9C7440" stroke="#7C5B30" stroke-width="1.2"/>
+      </g>
+    </svg>
   </div>
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <div class="modal-backdrop" id="modal-backdrop" hidden><div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><button class="modal-close" id="modal-close" aria-label="Close">×</button><div id="modal-content"></div></div></div>
-  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
-  <script src="/assets/pp-firebase.js"></script>
-  <script src="studio-sync.js"></script>
-  <script src="app.js"></script>
+  <h1 class="pp-title">One-Shot Studio</h1>
+  <p class="pp-tagline">a hook, two fights, and a secret in between</p>
+</header>
+
+<main class="os-wrap" id="studio">
+
+  <div class="os-row os-tabs" id="tabs">
+    <button class="pp-pill" type="button" data-view="new" aria-pressed="false">New adventure</button>
+    <button class="pp-pill" type="button" data-view="library" aria-pressed="false">Library <span id="library-count"></span></button>
+    <button class="pp-pill" type="button" data-view="formula" aria-pressed="false">The formula</button>
+    <button class="pp-pill" type="button" data-view="rules" aria-pressed="false">Rules</button>
+    <span class="os-sp"></span>
+    <span class="os-sync" id="autosave" role="status"></span>
+  </div>
+
+  <section class="os-view" id="view-new" hidden>
+    <form class="pp-panel" id="starter-form" autocomplete="off">
+      <h2 class="os-h">New adventure</h2>
+      <div id="new-fields"></div>
+      <div class="os-row os-foot"><button class="pp-btn" type="submit">Start the draft</button></div>
+    </form>
+  </section>
+
+  <section class="os-view" id="view-editor" hidden><div id="editor-mount"></div></section>
+
+  <section class="os-view" id="view-library" hidden>
+    <div class="os-row" id="library-tools">
+      <input class="pp-input os-search" id="library-search" type="search" placeholder="Search drafts" aria-label="Search drafts">
+      <select class="pp-input os-sort" id="library-sort" aria-label="Sort drafts"><option value="updated">Newest first</option><option value="title">Title</option><option value="runtime">Runtime</option></select>
+      <button class="pp-btn pp-btn-quiet pp-btn-sm" id="compare-button" type="button" data-view="compare" disabled>Compare two</button>
+    </div>
+    <div class="os-grid" id="library-grid"></div>
+  </section>
+
+  <section class="os-view" id="view-compare" hidden>
+    <div class="os-row"><button class="os-textlink" type="button" data-view="library">Back to the library</button></div>
+    <div class="os-grid" id="compare-mount"></div>
+  </section>
+
+  <section class="os-view" id="view-formula" hidden><div class="os-grid os-grid-2" id="formula-mount"></div></section>
+
+  <section class="os-view" id="view-rules" hidden>
+    <div class="pp-panel">
+      <h2 class="os-h">Rules reference</h2>
+      <p>The System Reference Document 5.1, by page. Official, reskinned, modified and original monsters are all fair game; anything custom needs its own stat block.</p>
+      <div class="os-row"><a class="pp-btn pp-btn-sm" href="rules/SRD-OGL_V5.1.pdf" target="_blank" rel="noopener">Open the PDF</a> <a class="pp-btn pp-btn-quiet pp-btn-sm" href="rules/SRD-OGL_V5.1.pdf" download>Download</a> <a class="pp-btn pp-btn-quiet pp-btn-sm" href="rules/SRD-OGL_V5.1.pdf#page=1" target="_blank" rel="noopener">License</a></div>
+      <h3>Rules</h3>
+      <ul class="rules-index"><li><a href="rules/SRD-OGL_V5.1.pdf#page=76" target="_blank" rel="noopener">Ability checks and saving throws</a> <small>p. 76</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=86" target="_blank" rel="noopener">Exploration and environment</a> <small>p. 86</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=90" target="_blank" rel="noopener">Combat and initiative</a> <small>p. 90</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=100" target="_blank" rel="noopener">Spellcasting</a> <small>p. 100</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=195" target="_blank" rel="noopener">Traps</a> <small>p. 195</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=206" target="_blank" rel="noopener">Magic items</a> <small>p. 206</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=254" target="_blank" rel="noopener">Monster statistics and challenge rating</a> <small>p. 254</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=358" target="_blank" rel="noopener">Conditions</a> <small>p. 358</small></li></ul>
+      <h3>Monsters</h3>
+      <ul class="rules-index" aria-label="Monster catalog by letter"><li><a href="rules/SRD-OGL_V5.1.pdf#page=261" target="_blank" rel="noopener">A</a> <small>p. 261</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=265" target="_blank" rel="noopener">B</a> <small>p. 265</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=267" target="_blank" rel="noopener">C</a> <small>p. 267</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=269" target="_blank" rel="noopener">D</a> <small>p. 269</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=305" target="_blank" rel="noopener">E</a> <small>p. 305</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=309" target="_blank" rel="noopener">F–G</a> <small>p. 309</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=319" target="_blank" rel="noopener">H</a> <small>p. 319</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=323" target="_blank" rel="noopener">I</a> <small>p. 323</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=324" target="_blank" rel="noopener">K</a> <small>p. 324</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=325" target="_blank" rel="noopener">L</a> <small>p. 325</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=329" target="_blank" rel="noopener">M</a> <small>p. 329</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=335" target="_blank" rel="noopener">N</a> <small>p. 335</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=336" target="_blank" rel="noopener">O</a> <small>p. 336</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=340" target="_blank" rel="noopener">P</a> <small>p. 340</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=341" target="_blank" rel="noopener">R</a> <small>p. 341</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=343" target="_blank" rel="noopener">S</a> <small>p. 343</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=350" target="_blank" rel="noopener">T</a> <small>p. 350</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=351" target="_blank" rel="noopener">U</a> <small>p. 351</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=352" target="_blank" rel="noopener">V</a> <small>p. 352</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=354" target="_blank" rel="noopener">W</a> <small>p. 354</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=356" target="_blank" rel="noopener">X–Z</a> <small>p. 356</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=366" target="_blank" rel="noopener">Miscellaneous creatures</a> <small>p. 366</small></li><li><a href="rules/SRD-OGL_V5.1.pdf#page=395" target="_blank" rel="noopener">NPC stat blocks</a> <small>p. 395</small></li></ul>
+    </div>
+  </section>
+
+  <footer class="pp-footer">
+    <p class="pp-footer-flourish">&#9813; &mdash;&mdash;&mdash;&mdash; &#9876; &mdash;&mdash;&mdash;&mdash; &#9813;</p>
+    <p class="pp-footer-estab">Princess &amp; Paladin</p>
+    <p>Est. 2021</p>
+  </footer>
+</main>
+
+<div class="os-toast" id="toast" role="status" aria-live="polite"></div>
+<div class="pp-modal" id="modal"><div class="pp-modal-card os-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><button class="os-close" id="modal-close" type="button" aria-label="Close">&times;</button><div id="modal-content"></div></div></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script src="/assets/pp-firebase.js"></script>
+<script src="studio-sync.js"></script>
+<script src="engine.js?v=2"></script>
+<script src="app.js?v=2"></script>
+<script src="/assets/pp-nav.js" defer></script>
 </body>
 </html>

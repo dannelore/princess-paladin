@@ -1,133 +1,768 @@
+/* ==========================================================================
+   Princess & Paladin — One-Shot Studio
+   /dannelore/creation-castle/one-shot-studio/app.js
+
+   Draws the studio and keeps the drafts. What the sections are, how long
+   they should be and what the rules say all live in engine.js.
+
+   Drafts are saved in this browser first (localStorage, danniOneShotStudio.v1)
+   and studio-sync.js copies them to Firestore.
+
+   A DRAFT (v: 2)
+     title, subtitle, premise, minLevel, maxLevel, party, questType, tone,
+     setting, gimmick, hooks (must include), avoid, notes, specs{}, runtime
+     scenes{ sectionId: { name, readAloud, body, mins, on, … } }
+     encounters[]   [0] is Combat One, [1] is the climax, the rest are extra
+     npcs[] clues[] contingencies[] statblocks[] extras[]   rewards{} checks{}
+
+   Drafts from the first studio (no v) are converted by upgrade() when they
+   are read. Nothing written in them is dropped.
+   ========================================================================== */
+
 (() => {
   'use strict';
-  const STORE='danniOneShotStudio.v1';
-  const BUDGETS={1:[50,75,100],2:[100,150,200],3:[150,225,400],4:[250,375,500],5:[500,750,1100],6:[600,1000,1400],7:[750,1300,1700],8:[1000,1700,2100],9:[1300,2000,2600],10:[1600,2300,3100],11:[1900,2900,4100],12:[2200,3700,4700],13:[2600,4200,5400],14:[2900,4900,6200],15:[3300,5400,7800]};
-  const SPINE=[
-    ['Cover & Using This Adventure','Set the title, intended party, runtime, ruleset, preparation, and conventions.'],
-    ['History / Background','Write the DM-only truth: what happened, who caused it, what is happening now, and what happens if no one intervenes.'],
-    ['I. Call to Adventure','Give the party an observable problem, a reason to engage, one actionable lead, and a clear starting objective. Include a “What [NPC] Knows” block with 3–6 useful facts.'],
-    ['II. Investigation / Exploration','Offer at least two plausible approaches. Core clues are available without a single successful check; checks add leverage, detail, shortcuts, or reduced danger.'],
-    ['III. First Combat','A real moderate encounter, normally 80–100% of the budget. State its objective, trigger, terrain, tactics, outcomes, and clue forward.'],
-    ['IV. Escalation / Discovery / Preparation','Change the party’s understanding, location, apparent antagonist, stakes, tactical situation, or solution. Do not repeat the earlier investigation.'],
-    ['V. Climactic Combat','A real high-budget encounter, normally 80–100% of the budget. Add at least one distinct mechanic beyond trading attacks.'],
-    ['VI. Reveal / Source / Confession','Answer the central question. This can merge into the climax, but the players should understand what caused the problem.'],
-    ['VII. Conclusion & Rewards','State consequences, NPC reactions, money/items/favors, XP where used, and an optional sting or continuation hook.'],
-    ['Appendices','Appendix A: stat blocks. Appendix B: important NPC quick references. Appendix C: special rules, spells, or items when needed.']
-  ];
-  const TEMPLATES=[
-    {id:'standard',icon:'✦',name:'Formula v1 — Standard',blurb:'The full fixed spine with a clue trail, two combats, a reveal, and a 3½-hour planning center.',runtime:210,setting:'',tone:'Adventurous mystery',hooks:'',premise:'',tag:'RECOMMENDED'},
-    {id:'mystery',icon:'◉',name:'Clue-Forward Mystery',blurb:'Start with an anomaly, seed redundant clues, and let the first fight expose the deeper source.',runtime:240,setting:'A close-knit settlement with a dangerous nearby site',tone:'Eerie, curious, tense',hooks:'Build in at least three ways to learn the core truth. No single check gates the next scene.',premise:'',tag:'INVESTIGATION'},
-    {id:'social',icon:'♧',name:'Social Pressure Cooker',blurb:'Lead with a tense public problem, several motivated NPCs, and choices that reshape both required fights.',runtime:240,setting:'A crowded public gathering in a contested place',tone:'Political, sharp, character-driven',hooks:'Give important NPCs conflicting goals. Keep both required combats concrete and avoid making either one inevitable if the party resolves it another way.',premise:'',tag:'ROLEPLAY'},
-    {id:'horror',icon:'☾',name:'Uncanny Descent',blurb:'Use sensory motifs, escalating discoveries, and an active environment while keeping clues and exits usable.',runtime:240,setting:'An isolated location with multiple layers',tone:'Eerie, intimate, unsettling',hooks:'Make the threat legible before the climax. Include a way for player choices to suppress one environmental effect.',premise:'',tag:'ATMOSPHERE'}
-  ];
-  const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-  const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const uid=()=>Math.random().toString(36).slice(2,9);
-  const minutes=n=>{n=Number(n)||0;const h=Math.floor(n/60),m=n%60;return `${h?`${h} hr${h>1?'s':''}`:''}${h&&m?' ':''}${m?`${m} min`:''}`||'—'};
-  const fmt=n=>Number(n||0).toLocaleString('en-US');
-  let state={adventures:[],current:null,compare:[]};
-  let selectedTemplate='standard';
-  try{state={...state,...JSON.parse(localStorage.getItem(STORE)||'{}')}}catch{}
-  if(!Array.isArray(state.adventures))state.adventures=[];
-  const RULES_PDF = new URL("rules/SRD-OGL_V5.1.pdf", document.baseURI).href;
-  function persist(msg='Saved'){localStorage.setItem(STORE,JSON.stringify(state));$('#autosave').textContent=msg;$('#library-count').textContent=state.adventures.length;if(window.StudioSync)StudioSync.changed(state.adventures);}
-  function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200)}
-  function showView(name,title){$$('.view').forEach(v=>v.classList.remove('active'));const view=$(`#view-${name}`);if(view)view.classList.add('active');$$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===name||(name==='editor'&&b.dataset.view==='home')));$('#crumb-title').textContent=title||({home:'New adventure',library:'Adventure library',templates:'Templates',formula:'Formula & balance',rules:'Rules reference',editor:state.adventures.find(a=>a.id===state.current)?.title||'Adventure draft',compare:'Compare drafts'}[name]||name);window.scrollTo(0,0);}
-  function fillLevels(){const min=$('#level-min'),max=$('#level-max'),balance=$('#balance-level');for(let n=1;n<=15;n++){for(const s of [min,max,balance]){const o=document.createElement('option');o.value=n;o.textContent=`Level ${n}`;s.append(o)}}min.value=3;max.value=5;balance.value=3}
-  function runtimeValue(){return $('#runtime').value==='custom'?Math.max(60,Number($('#custom-runtime').value)||210):Number($('#runtime').value)}
-  function runtimeUI(){$('#custom-runtime-wrap').hidden=$('#runtime').value!=='custom'}
-  function buildSections(a){const intro=`Premise: ${a.premise}\nSetting: ${a.setting||'Choose a specific place that serves the premise.'}\nTone: ${a.tone||'Choose a tone and keep it consistent.'}\nHooks / must include: ${a.hooks||'Add any required hook or image.'}`;return SPINE.map((s,i)=>({id:`s${i}`,title:s[0],prompt:s[1],body:i===0?`${a.title}\nA standalone adventure for ${a.party} level ${a.minLevel}–${a.maxLevel} characters.\nEstimated runtime: ${minutes(a.runtime)}.\n\nUsing This Adventure\n• Game rules: System Reference Document 5.1.\n• Encounter planning: Formula v1’s 2024 XP budgets.\n• Read-aloud passages are clearly marked.\n• Full stat blocks and quick-reference NPC notes go in the appendices.\n• Party level for balance checks: ${a.balanceLevel}.\n\n${intro}`:i===1?`[DM-only background: what happened before the characters arrive, who caused the problem, why it is happening now, and what unfolds if nobody intervenes.]\n\n${intro}`:i===2?`[Start with the observable problem and the party's reason to engage.]\n\nActionable lead: [What can the characters do first?]\nStarting objective: [What does success appear to mean?]\n\nWhat [Quest Giver] Knows\n1. [Available if asked]\n2. [Actionable lead]\n3. [Relevant context]\n4. [Detail from a good question or check]\n5. [Optional clue]\n\nMisconception (if useful): [Clearly distinguish belief from fact.]\n\n${intro}`:i===3?`[Investigation, exploration, pursuit, or planning. Give at least two plausible approaches when the premise permits.]\n\nApproach A: [What can they try?]\nApproach B: [A different route]\nCore clue (no roll): [How do they find the next lead even after failed checks?]\nChecks add: [Leverage, detail, shortcut, or reduced danger.]\nFailure-forward: [What changes without stopping the adventure?]\n\n${intro}`:i===4?`Encounter objective: [Protect, capture, escape, interrupt, or retrieve something.]\nTrigger: [What starts initiative?]\nTerrain: [Cover, elevation, hazards, movement, interactable features.]\nEnemy behavior: [Priorities, tactics, flee/surrender conditions.]\nOutcome: [Victory, defeat, negotiation, capture, escape.]\nClue forward: [What concrete information moves the story onward?]\n\n${intro}`:i===5?`[Reveal a new fact or raise the stakes. Change the party's understanding, location, apparent antagonist, tactical situation, or possible solution.]\n\nWhat changes: [ ]\nNew information: [ ]\nPreparation choices: [ ]\nCore clue (no roll): [ ]\n\n${intro}`:i===6?`Encounter objective: [What matters besides reducing enemies to 0 HP?]\nTrigger: [What starts initiative?]\nTerrain / special mechanic: [A phase, objective, moving terrain, hazard, protection, reinforcements, or other choice point.]\nEnemy behavior: [Priorities and tactical shift.]\nOutcome: [Victory, defeat, negotiation, capture, alternate objective.]\n\n${intro}`:i===7?`[Explain what caused the central problem. This can be revealed during the climax, immediately after, or through a confession.]\n\nTruth: [ ]\nWhat the party learns: [ ]\nRemaining secondary mystery, if any: [ ]`:i===8?`[State what changes because of the party's actions and how key NPCs react.]\n\nCash: [ ]\nItems / favors / titles: [ ]\nXP (if used): [ ]\nOptional sting or continuation hook: [ ]`: `Appendix A — Stat Blocks\n[All needed combat blocks or explicit mechanical bases.]\n\nAppendix B — Important NPCs\n[Quick-reference entries: role, motivation, what they know, reactions, voice, DM use.]\n\nAppendix C — Special Rules, Spells, or Items\n[Only when needed.]` ,open:i<3}));}
-  function newAdventure(input={},template='standard'){
-    const min=Number(input.minLevel||$('#level-min').value||3),max=Number(input.maxLevel||$('#level-max').value||5),party=Number(input.party||$('#party-size').value||4),runtime=Number(input.runtime||runtimeValue()||210);
-    const premise=(input.premise??$('#premise').value).trim(),setting=(input.setting??$('#setting').value).trim(),tone=(input.tone??$('#tone').value).trim(),hooks=(input.hooks??$('#hooks').value).trim();
-    const a={id:uid(),title:'Untitled One-Shot',premise,setting,tone,hooks,minLevel:Math.min(min,max),maxLevel:Math.max(min,max),party,runtime,balanceLevel:min,template,created:Date.now(),updated:Date.now(),sections:[],npcs:[],locations:[],clues:[],encounters:[{id:uid(),name:'III. First Combat',difficulty:'moderate',xp:0,objective:'',trigger:'',terrain:'',tactics:'',outcome:'',forward:''},{id:uid(),name:'V. Climactic Combat',difficulty:'high',xp:0,objective:'',trigger:'',terrain:'',tactics:'',outcome:'',forward:''}],rewards:{cash:'',items:'',social:'',xp:''}};
-    a.sections=buildSections(a);state.adventures.unshift(a);state.current=a.id;persist('New draft created');renderEditor();showView('editor');
-  }
-  function current(){return state.adventures.find(a=>a.id===state.current)}
-  function update(a){a.updated=Date.now();persist('Saving…')}
-  function openAdventure(id){state.current=id;renderEditor();showView('editor')}
-  function switchEditorTab(tab){$$('.draft-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));$$('.editor-panel').forEach(p=>p.classList.toggle('active',p.dataset.panel===tab))}
-  function renderEditor(){const a=current();if(!a)return;$('#crumb-title').textContent=a.title;const sectionMarkup=a.sections.map((s,i)=>`<article class="section-card ${s.open?'open':''}" data-section-card="${s.id}"><div class="section-title" role="button" tabindex="0" aria-expanded="${!!s.open}"><span class="section-index">${String(i+1).padStart(2,'0')}</span><h3>${escapeHTML(s.title)}</h3><small>${i===2?'REQUIRED HOOK':i===4?'COMBAT ONE':i===6?'COMBAT TWO':'EDITABLE SECTION'}</small><span class="chevron">⌄</span></div><div class="section-body"><div class="section-prompt">${escapeHTML(s.prompt)}</div><textarea class="edit-area" data-section-body="${s.id}" aria-label="${escapeHTML(s.title)}">${escapeHTML(s.body)}</textarea><div class="section-bottom"><span>FORMULA V1 SECTION ORDER</span><span>${s.body.trim().split(/\s+/).filter(Boolean).length} WORDS</span></div></div></article>`).join('');
-    $('#editor-mount').innerHTML=`<div class="editor-header"><div><div class="eyebrow">DRAFT WORKSPACE / ${escapeHTML(a.template.toUpperCase())}</div><input class="edit-input" id="adventure-title" value="${escapeHTML(a.title)}" aria-label="Adventure title" style="font:600 31px 'Playfair Display';border:0;background:transparent;padding:3px 0;max-width:540px"><p>Editable formula scaffold · copy a generation brief to draft prose with your writing assistant.</p><div class="draft-meta"><span>${a.minLevel===a.maxLevel?`LEVEL ${a.minLevel}`:`LEVEL ${a.minLevel}–${a.maxLevel}`}</span><span>${a.party} PCS</span><span>${minutes(a.runtime).toUpperCase()}</span><span>${escapeHTML(a.tone||'TONE TBD').toUpperCase()}</span></div></div><div class="editor-actions"><button class="button button-ghost" data-action="copy-brief">Copy generation brief</button><button class="button button-ghost" data-action="export-md">Export .md</button><button class="button button-ghost" data-action="homebrewery">Export to Homebrewery</button><button class="button button-ghost" data-action="export-json">Export .json</button><button class="button button-ghost" data-action="duplicate">Duplicate</button><button class="button button-primary" data-action="save">Save draft</button></div></div><div class="draft-progress"><p><b>Formula check</b> · I. Call to Adventure · at least 2 combats · escalation between them · runtime accounted for</p><button class="text-button" data-go="formula">Quick reference →</button></div>${timingGuide(a)}<div class="draft-tabs">${[['scenes','Scenes'],['people','NPCs & locations'],['clues','Clues'],['encounters','Encounters'],['rewards','Rewards'],['balance','Balance check']].map((x,i)=>`<button class="draft-tab ${i===0?'active':''}" data-tab="${x[0]}">${x[1]}</button>`).join('')}</div><div class="editor-panel active" data-panel="scenes"><div class="section-list">${sectionMarkup}</div></div><div class="editor-panel" data-panel="people">${entityPanel('npcs',a.npcs,'Important NPCs','Create quick references with motivations, knowledge, and reactions.','NPC name','Role / motivation','What they know / how they react')}${entityPanel('locations',a.locations,'Locations','Track scene function, sensory details, features, and exits.','Location name','Scene function','Features, clues, terrain, connections')}</div><div class="editor-panel" data-panel="clues">${entityPanel('clues',a.clues,'Clue map','Keep core progression clues available without a single successful check.','Clue / revelation','Where it appears','How it can be found; what it points to')}</div><div class="editor-panel" data-panel="encounters"><div class="entity-heading"><div><h2>Combat encounters</h2><p>Keep story beats and encounter math separate. At least two actual combats are required.</p></div><div class="entity-actions"><button class="button button-ghost" data-action="add-encounter">＋ Add combat</button><button class="text-button" data-tab="balance">Open balance check ↗</button></div></div>${a.encounters.map((e,i)=>encounterCard(e,i,a)).join('')}</div><div class="editor-panel" data-panel="rewards"><div class="rewards-panel"><div class="reward-card"><h3>Experience &amp; rewards</h3><p style="font-size:10px;color:#77808b">Formula v1 uses house-design reward targets by level; these are editorial targets, not official treasure tables. Standalone-only generous rewards can be labeled as such.</p><div class="field"><span>Cash reward</span><textarea class="edit-area compact" data-reward="cash" placeholder="Amount, per character or party">${escapeHTML(a.rewards.cash)}</textarea></div><div class="field"><span>Items / consumables</span><textarea class="edit-area compact" data-reward="items" placeholder="Useful items, consumables, or standalone-only rewards">${escapeHTML(a.rewards.items)}</textarea></div><div class="field"><span>Social reward / favor / title</span><textarea class="edit-area compact" data-reward="social" placeholder="Reputation, access, favor, title">${escapeHTML(a.rewards.social)}</textarea></div><div class="field"><span>XP (when using XP)</span><textarea class="edit-area compact" data-reward="xp" placeholder="Encounter XP and/or milestone award">${escapeHTML(a.rewards.xp)}</textarea></div></div><div class="reward-card"><h3>House reward guide</h3>${rewardGuide(a.balanceLevel)}</div></div></div><div class="editor-panel" data-panel="balance"><div class="balance-panel"><div class="balance-summary" id="balance-summaries">${balanceSummaries(a)}</div>${balanceWidget(a)}</div></div>`;
-    $('#adventure-title').addEventListener('input',e=>{a.title=e.target.value||'Untitled One-Shot';$('#crumb-title').textContent=a.title;update(a)});
-    $('#editor-mount').addEventListener('input',onEditorInput);$('#editor-mount').addEventListener('change',onEditorInput);
-    $('#editor-mount').addEventListener('click',onEditorClick);$('#editor-mount').addEventListener('keydown',e=>{if(e.target.matches('.section-title')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.target.click()}});
-  }
-  function entityPanel(kind,items,title,desc,placeholder1,placeholder2,placeholder3){return `<div class="entity-heading"><div><h2>${title}</h2><p>${desc}</p></div><button class="button button-ghost" data-action="add-entity" data-kind="${kind}">＋ Add ${kind==='npcs'?'NPC':kind==='locations'?'location':'clue'}</button></div><div class="entity-grid">${items.length?items.map((it,i)=>`<article class="entity-card"><div style="display:flex;justify-content:space-between;align-items:center"><h3>${escapeHTML(it.name||`${title.slice(0,-1)} ${i+1}`)}</h3><button class="text-button danger" data-action="remove-entity" data-kind="${kind}" data-id="${it.id}">Remove</button></div><label class="field"><span>${placeholder1}</span><input data-entity="${kind}" data-id="${it.id}" data-key="name" value="${escapeHTML(it.name)}" placeholder="${placeholder1}"></label><label class="field"><span>${placeholder2}</span><input data-entity="${kind}" data-id="${it.id}" data-key="role" value="${escapeHTML(it.role)}" placeholder="${placeholder2}"></label><label class="field"><span>${placeholder3}</span><textarea class="edit-area compact" data-entity="${kind}" data-id="${it.id}" data-key="notes" placeholder="${placeholder3}">${escapeHTML(it.notes)}</textarea></label></article>`).join(''):`<div class="empty-state" style="grid-column:1/-1;padding:34px"><span>＋</span><h3>No ${kind} yet</h3><p>Add a reusable entry as you develop the adventure.</p></div>`}</div>`}
-  function encounterCard(e,i,a){const b=budget(a.balanceLevel,a.party,e.difficulty);const pct=b?Math.round(e.xp/b*100):0;const flag=e.xp>b?`<div class="flag-box">This draft exceeds the ${e.difficulty} budget at the selected level. Review monster composition and burst damage; do not repair it by simply multiplying HP or damage.</div>`:e.xp&&pct<80?`<div class="flag-box">Below Formula v1’s usual 80–100% target. That may be intentional; note the reason.</div>`:'';return `<article class="encounter-card" data-encounter-card="${e.id}"><div class="encounter-header"><span class="section-index">${String(i+1).padStart(2,'0')}</span><input class="edit-input" data-encounter="${e.id}" data-key="name" value="${escapeHTML(e.name)}" aria-label="Encounter name"><select data-encounter="${e.id}" data-key="difficulty" aria-label="Encounter difficulty"><option value="moderate" ${e.difficulty==='moderate'?'selected':''}>Moderate</option><option value="high" ${e.difficulty==='high'?'selected':''}>High</option><option value="low" ${e.difficulty==='low'?'selected':''}>Low</option></select><button class="text-button danger" data-action="remove-encounter" data-id="${e.id}" ${i<2?'title="Required encounter"':''}>${i<2?'Required':'Remove'}</button></div><div class="encounter-budget-note"><span>XP spent: <input data-encounter="${e.id}" data-key="xp" type="number" min="0" step="25" value="${Number(e.xp)||0}" style="width:88px;padding:5px;border:1px solid #ddd;border-radius:3px"></span><span>Budget: <b>${fmt(b)} XP</b></span><span>Utilization: <b>${e.xp?`${pct}%`:'Enter XP'}</b></span></div>${flag}<div class="entity-grid"><label class="field field-wide"><span>Monster roster</span><textarea class="edit-area compact" data-encounter="${e.id}" data-key="monsters" placeholder="Count, SRD monster name, CR, XP each, and PDF page">${escapeHTML(e.monsters || '')}</textarea><small>Label homebrew creatures and stat changes.</small></label><a class="field-wide" href="${RULES_PDF}#page=261" target="_blank" rel="noopener">Open the SRD monster catalog</a><label class="field"><span>Objective</span><textarea class="edit-area compact" data-encounter="${e.id}" data-key="objective" placeholder="The concrete thing at stake">${escapeHTML(e.objective)}</textarea></label><label class="field"><span>Trigger &amp; enemy behavior</span><textarea class="edit-area compact" data-encounter="${e.id}" data-key="trigger" placeholder="What starts initiative? Who do enemies prioritize?">${escapeHTML(e.trigger)}</textarea></label><label class="field"><span>Terrain &amp; special mechanic</span><textarea class="edit-area compact" data-encounter="${e.id}" data-key="terrain" placeholder="Cover, elevation, hazard, phase, or interactable object">${escapeHTML(e.terrain)}</textarea></label><label class="field"><span>Scaling &amp; review notes</span><textarea class="edit-area compact" data-encounter="${e.id}" data-key="tactics" placeholder="Party-size adjustments, CR above level, burst damage, stat-block count">${escapeHTML(e.tactics)}</textarea></label><label class="field"><span>Outcomes</span><textarea class="edit-area compact" data-encounter="${e.id}" data-key="outcome" placeholder="Victory, defeat, negotiation, capture, or escape">${escapeHTML(e.outcome)}</textarea></label><label class="field"><span>Clue forward</span><textarea class="edit-area compact" data-encounter="${e.id}" data-key="forward" placeholder="What information state changes after this fight?">${escapeHTML(e.forward)}</textarea></label></div></article>`}
-  function budget(level,party,diff){const row=BUDGETS[Number(level)]||BUDGETS[1],idx=diff==='low'?0:diff==='high'?2:1;return row[idx]*Number(party||4)}
-  function budgetRows(level,party){return `<div class="budget-row"><span>Low · per character ${fmt(BUDGETS[level][0])}</span><b>${fmt(budget(level,party,'low'))} XP</b></div><div class="budget-row"><span>Moderate · per character ${fmt(BUDGETS[level][1])}</span><b>${fmt(budget(level,party,'moderate'))} XP</b></div><div class="budget-row"><span>High · per character ${fmt(BUDGETS[level][2])}</span><b>${fmt(budget(level,party,'high'))} XP</b></div>`}
-  function balanceWidget(a){return `<aside class="balance-card"><div class="balance-mark">d20</div><div class="card-kicker">BALANCE ENGINE · 2024 DEFAULT</div><h2>Encounter budget</h2><p>Change the check level or party size here. This alters only the balance view, not the adventure's story.</p><label class="field"><span>Party level</span><select data-balance="level">${Array.from({length:15},(_,i)=>`<option value="${i+1}" ${a.balanceLevel===i+1?'selected':''}>Level ${i+1}</option>`).join('')}</select></label><label class="field"><span>Number of PCs</span><select data-balance="party">${[3,4,5,6].map(n=>`<option value="${n}" ${a.party===n?'selected':''}>${n} characters</option>`).join('')}</select></label><div class="budget-total">BUDGETS · ${a.balanceLevel} LEVEL × ${a.party} PCS</div><div class="budget-result">${budgetRows(a.balanceLevel,a.party)}</div><div class="balance-note"><b>Formula v1 checks</b><ul><li>Combat One usually targets 80–100% of moderate.</li><li>Combat Two usually targets 80–100% of high.</li><li>Review enemies above party level for one-action damage spikes.</li><li>Keep 2–3 stat-block types; flag enemies over 2× the party.</li><li>Rebuild encounter composition for level and size; never just scale HP.</li></ul></div><div class="formula-foot">XP is a budget, not a safety guarantee. Audit damage, unusual abilities, creature count, and stat-block complexity.</div></aside>`}
-  function balanceSummaries(a){const level=a.balanceLevel,party=a.party;return `<div class="card-kicker">ENCOUNTER REVIEW / LEVEL ${level} · ${party} PCS</div><h3>Separate math, visible flags.</h3>${a.encounters.map(e=>{const b=budget(level,party,e.difficulty),pct=b?Math.round(e.xp/b*100):0;return `<div style="border-top:1px solid #e7e3db;padding:13px 0;margin-top:11px"><b style="font-size:11px">${escapeHTML(e.name)}</b><div style="display:flex;justify-content:space-between;margin-top:9px"><small>${e.difficulty.toUpperCase()} · ${fmt(e.xp)} / ${fmt(b)} XP</small><small>${e.xp?`${pct}%`:'NOT SET'}</small></div><div class="balance-meter"><i class="${pct>100?'over':''}" style="width:${Math.min(100,pct)}%"></i></div><small>${!e.xp?'Add XP spent in Encounters.':pct>100?'Over budget · revise composition.':pct<80?'Below usual target · may be intentional.':'Within Formula v1’s usual 80–100% range.'}</small>${auditFlags(e,a)}</div>`}).join('')}<div class="flag-box"><b>Always inspect:</b> monster CR vs party level, single-action damage, unusual abilities, enemy count, and number of stat-block types. Budget math alone does not establish safety.</div>`}
-  function auditFlags(e,a){let f=[];if(/more than twice|over 2x|enemies/i.test(e.tactics))f.push('Check enemy count against the 2× PCs flag.');if(!e.terrain)f.push('Add usable terrain or a distinct mechanic.');if(!e.forward&&e.name.includes('First'))f.push('State how the encounter advances information.');return f.length?`<small class="danger" style="display:block;margin-top:5px">Review: ${escapeHTML(f.join(' '))}</small>`:''}
-  function timingGuide(a){const segments=[['Call to Adventure','15–20'],['Investigation / Exploration','25–35'],['Combat One','35–45'],['Escalation / Discovery','25–35'],['Climactic Combat','45–60'],['Reveal / Conclusion / Rewards','20–30'],['Transitions / overrun buffer','15–25']];const gap=a.runtime-210;return `<div class="timing-guide"><div class="timing-head"><div><span class="card-kicker">PACING GUIDE</span><b>Formula v1 baseline · about 210 min</b></div><span class="target-time">YOUR TARGET · ${minutes(a.runtime)}</span></div><div class="timing-list">${segments.map(s=>`<span><b>${s[1]}m</b>${s[0]}</span>`).join('')}</div><p>${gap===0?'Your target matches the standard planning center.':gap>0?`Your target adds ${minutes(gap)} to the planning center; use the extra time for play and table variance.`:`Your target is ${minutes(-gap)} below the planning center. Mark intentional cuts or faster transitions explicitly; do not silently compress meaningful content.`} Added social scenes usually cost 20–30m, exploration 20–35m, a standard combat 40–55m, and a substantial puzzle 20–45m.</p></div>`}
-  function rewardGuide(level){let row=level<=3?'25–75 gp per PC; 0–1 common consumable or party favor.':level<=6?'75–200 gp per PC; 1 useful uncommon consumable or utility reward per party.':level<=9?'200–500 gp per PC; 1 uncommon permanent item or 1–2 strong consumables per party.':level<=12?'500–1,250 gp per PC; 1 rare party reward or equivalent.':'1,250–3,000 gp per PC; 1 rare permanent reward plus modest consumables or favors.';return `<div class="section-prompt">${row}</div><p style="font-size:10px;line-height:1.6;color:#76808a">These are Danni-house editorial targets, not official treasure tables. Very rare or scenario-transforming items need an explicit request or campaign-context reason. For a convention one-shot, label unusually generous loot “standalone-only.”</p>`}
-  function onEditorInput(e){const a=current();if(!a)return;const t=e.target;if(t.dataset.sectionBody){const s=a.sections.find(x=>x.id===t.dataset.sectionBody);if(s)s.body=t.value;const count=t.value.trim().split(/\s+/).filter(Boolean).length;const info=t.closest('.section-body')?.querySelector('.section-bottom span:last-child');if(info)info.textContent=`${count} WORDS`;update(a)}else if(t.dataset.entity){const item=(a[t.dataset.entity]||[]).find(x=>x.id===t.dataset.id);if(item)item[t.dataset.key]=t.value;update(a)}else if(t.dataset.encounter){const item=a.encounters.find(x=>x.id===t.dataset.encounter);if(item){item[t.dataset.key]=t.dataset.key==='xp'?Math.max(0,Number(t.value)||0):t.value;update(a);}}else if(t.dataset.reward){a.rewards[t.dataset.reward]=t.value;update(a)}else if(t.dataset.balance){if(t.dataset.balance==='level')a.balanceLevel=Number(t.value);if(t.dataset.balance==='party')a.party=Number(t.value);update(a);renderEditor();switchEditorTab('balance')}}
-  function onEditorClick(e){const a=current();if(!a)return;const title=e.target.closest('.section-title');if(title){const card=title.closest('.section-card');const s=a.sections.find(x=>x.id===card.dataset.sectionCard);s.open=!s.open;card.classList.toggle('open',s.open);title.setAttribute('aria-expanded',s.open);update(a);return}const tab=e.target.closest('[data-tab]');if(tab){switchEditorTab(tab.dataset.tab);return}const nav=e.target.closest('[data-go]');if(nav){if(nav.dataset.go==='formula')showView('formula');else showView(nav.dataset.go);return}const b=e.target.closest('[data-action]');if(!b)return;const action=b.dataset.action;if(action==='save'){update(a);toast('Draft saved')}if(action==='copy-brief')copyBrief(a);if(action==='homebrewery')exportHomebrewery(a);if(action==='export-md')exportAdventure(a,'md');if(action==='export-json')exportAdventure(a,'json');if(action==='duplicate'){const copy=JSON.parse(JSON.stringify(a));copy.id=uid();copy.title=`${a.title} — copy`;copy.created=Date.now();copy.updated=Date.now();state.adventures.unshift(copy);state.current=copy.id;persist('Copy created');renderEditor();toast('Adventure duplicated')}if(action==='add-entity'){a[b.dataset.kind].push({id:uid(),name:'',role:'',notes:''});update(a);renderEditor();const tab=b.dataset.kind==='clues'?'clues':'people';switchEditorTab(tab)}if(action==='remove-entity'){a[b.dataset.kind]=a[b.dataset.kind].filter(x=>x.id!==b.dataset.id);update(a);renderEditor();switchEditorTab(b.dataset.kind==='clues'?'clues':'people')}if(action==='add-encounter'){a.encounters.push({id:uid(),name:'Optional Combat',difficulty:'moderate',xp:0,objective:'',trigger:'',terrain:'',tactics:'',outcome:'',forward:''});update(a);renderEditor();switchEditorTab('encounters')}if(action==='remove-encounter'&&a.encounters.length>2){a.encounters=a.encounters.filter(x=>x.id!==b.dataset.id);update(a);renderEditor();switchEditorTab('encounters')}}
+  const E = window.OneShotEngine;
+  const STORE = 'danniOneShotStudio.v1';
+  const RULES_PDF = new URL('rules/SRD-OGL_V5.1.pdf', document.baseURI).href;
 
-  function copyBrief(a){const brief=`Use Danni One-Shot Formula v1 for adventure structure and pacing. Use the supplied System Reference Document 5.1 (OGL edition) as the authoritative source for checks, combat, spells, items, conditions, and the monsters used in encounters. Select monsters from its catalog by default. Use their published stat blocks, CR, and XP. For each encounter, list monster names, counts, CR, XP per creature, and SRD PDF pages. Use homebrew creatures only when requested, and label them and any stat-block changes explicitly.
-Rules PDF: ${RULES_PDF}
-Open the PDF or ask for the attachment if the link is inaccessible. Verify mechanics and stat blocks against the SRD. Cite the SRD section and PDF page for key mechanics. Label custom mechanics and deliberate changes as house rules. Flag any rule you could not verify. Treat examples as structural references only; create original NPCs, places, organizations, lore, dialogue, and plot elements.
+  const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const uid = () => Math.random().toString(36).slice(2, 9);
+  const fmt = n => Number(n || 0).toLocaleString('en-US');
+  const words = s => String(s || '').trim().split(/\s+/).filter(Boolean).length;
+  const has = s => !!String(s || '').trim();
+  const duration = n => {
+    n = Math.round(Number(n) || 0);
+    const h = Math.floor(n / 60), m = n % 60;
+    return [h ? `${h} hr${h > 1 ? 's' : ''}` : '', m ? `${m} min` : ''].filter(Boolean).join(' ') || '0 min';
+  };
+  const ROMAN = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV'];
+  const section = id => E.SECTIONS.find(s => s.id === id);
+  const quest = a => E.QUESTS.find(q => q.id === a.questType);
 
-INPUTS
-Premise: ${a.premise}
-Level range: ${a.minLevel}–${a.maxLevel}
-Party size: ${a.party} characters
-Setting: ${a.setting||'[invent from premise]'}
-Tone: ${a.tone||'[infer from premise]'}
-Hooks / must include: ${a.hooks||'[none supplied]'}
-Desired runtime: ${minutes(a.runtime)}
+  let state = { adventures: [], current: null, compare: [] };
+  try { state = { ...state, ...JSON.parse(localStorage.getItem(STORE) || '{}') }; } catch {}
+  if (!Array.isArray(state.adventures)) state.adventures = [];
+  if (!Array.isArray(state.compare)) state.compare = [];
+  let step = 'setup';          /* the part of the draft that is open */
 
-Write a complete, runnable adventure draft, not just an outline. Preserve this order: Cover; Using This Adventure; History / Background; I. Call to Adventure; II. Investigation / Exploration; III. First Combat; IV. Escalation / Discovery / Preparation; V. Climactic Combat; VI. Reveal / Source / Confession; VII. Conclusion & Rewards; Appendix A stat blocks; Appendix B important NPCs; Appendix C only as needed. Each major NPC needs a What They Know block. Mark read-aloud text, DM notes, clues, and mechanics clearly.
+  /* ---------------- drafts ---------------- */
 
-Hard requirements: I. Call to Adventure must be explicit and actionable; include at least two actual combat encounters; combat one is normally moderate and combat two normally high; put a discovery/escalation beat between them; do not gate progression behind one successful check; core clues must be failure-forward; both fights need objective, trigger, terrain, tactics, outcomes, and clue-forward information; the climax needs a distinctive mechanic beyond attack trading; answer the central question; state explicit rewards. Rebuild encounter composition for actual level and party size using Formula v1’s 2024 XP budgets as planning targets and SRD 5.1 for creature XP and stat blocks. Review CR above party level, one-action burst damage, unusual abilities, enemy count, and stat-block complexity. Never merely multiply HP or damage.
+  const newEncounter = (name = '', difficulty = 'moderate') => ({ id: uid(), name, difficulty, xp: 0 });
 
-Runtime: estimate it before writing the cover recommendation; standard two-combat core is about 210 minutes. Typical baseline segments: hook 15–20m, investigation 25–35m, combat one 35–45m, escalation 25–35m, climax 45–60m, conclusion 20–30m, transitions/buffer 15–25m. Add time for additional scenes, combats, and puzzles; do not silently compress. Call out any mismatch between the requested target and the scene estimates. Label Formula v1 reward bands as house-design targets, not official treasure tables. Provide a final checklist showing each hard requirement and any unresolved balance audit.
-
-Existing draft scaffold and section notes:
-${a.sections.map(s=>`### ${s.title}\n${s.body}`).join('\n\n')}`;if(navigator.clipboard?.writeText){navigator.clipboard.writeText(brief).then(()=>toast('Generation brief copied')).catch(()=>showBrief(brief))}else showBrief(brief)}
-  function showBrief(brief){modal(`<div class="eyebrow" style="color:#a3814e">GENERATION BRIEF</div><h2>Copy into your writing assistant</h2><p>This brief carries your premise, inputs, Formula v1 structure, SRD 5.1 rules reference, timing, and balance checks.</p><textarea readonly id="brief-text"></textarea><div class="modal-actions"><button class="button button-primary" id="brief-copy">Copy text</button></div>`);$('#brief-text').value=brief;$('#brief-copy').onclick=()=>navigator.clipboard?.writeText(brief).then(()=>{closeModal();toast('Generation brief copied')})}
-  function exportAdventure(a,type){if(type==='json'){download(`${slug(a.title)}.json`,JSON.stringify(a,null,2),'application/json');toast('JSON draft downloaded');return}download(slug(a.title) + '.md',adventureMarkdown(a),'text/markdown');toast('Markdown draft downloaded')}
-  function adventureMarkdown(a){return `# ${a.title}\n\n*A standalone adventure for ${a.party} level ${a.minLevel}–${a.maxLevel} characters · ${minutes(a.runtime)}*\n\n**Premise:** ${a.premise}\n\n**Setting:** ${a.setting||'—'}  \n**Tone:** ${a.tone||'—'}  \n**Hooks:** ${a.hooks||'—'}\n\n`+a.sections.map(s=>`## ${s.title}\n\n${s.body}\n`).join('\n')+`\n## NPCs\n\n`+a.npcs.map(x=>`### ${x.name||'Unnamed NPC'}\n\n**Role:** ${x.role}\n\n${x.notes}`).join('\n\n')+`\n\n## Locations\n\n`+a.locations.map(x=>`### ${x.name||'Unnamed location'}\n\n**Function:** ${x.role}\n\n${x.notes}`).join('\n\n')+`\n\n## Clues\n\n`+a.clues.map(x=>`- **${x.name||'Clue'}** (${x.role}): ${x.notes}`).join('\n')+`\n\n## Encounters & balance\n\n`+a.encounters.map(e=>`### ${e.name}\n\n**Difficulty:** ${e.difficulty} · **XP:** ${e.xp} · **Budget at level ${a.balanceLevel}, ${a.party} PCs:** ${budget(a.balanceLevel,a.party,e.difficulty)} XP\n\n${e.monsters ? '**Monster roster:**\n\n' + e.monsters + '\n\n' : ''}**Objective:** ${e.objective}\n\n**Terrain / mechanic:** ${e.terrain}\n\n**Tactics / scaling:** ${e.tactics}\n\n**Outcome:** ${e.outcome}\n\n**Clue forward:** ${e.forward}`).join('\n\n')+`\n\n## Rewards\n\n**Cash:** ${a.rewards.cash}\n\n**Items:** ${a.rewards.items}\n\n**Social:** ${a.rewards.social}\n\n**XP:** ${a.rewards.xp}\n\n---\n*Drafted with Danni's One-Shot Studio. Game mechanics and monsters reference [SRD 5.1](${RULES_PDF}). Adventure structure follows Formula v1, with 2024 XP budgets used as planning targets.*`}
-  function exportHomebrewery(a){
-    const source = adventureMarkdown(a).replace(/\n\n(?=## )/g, '\n\n\\page\n\n');
-    modal(`<h2 id="modal-title">Export to Homebrewery</h2><p>Copy the source into a new Homebrewery V3 brew. This exports the text currently in your draft. Review the page breaks in Homebrewery’s preview.</p><textarea readonly id="brew-source" aria-label="Homebrewery V3 source"></textarea><div class="modal-actions"><button class="button button-ghost" id="brew-download">Download .md</button><button class="button button-primary" id="brew-copy">Copy source</button><a class="button button-ghost" href="https://homebrewery.naturalcrit.com/new" target="_blank" rel="noopener">Open Homebrewery</a></div>`);
-    const field = $('#brew-source');
-    field.value = source;
-    $('#brew-copy').onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(source);
-        toast('Homebrewery source copied');
-      } catch {
-        field.focus();
-        field.select();
-        toast('Source selected. Use your copy shortcut.');
-      }
+  function blankDraft() {
+    return {
+      v: 2, id: uid(), title: 'Untitled One-Shot', subtitle: '', premise: '', minLevel: 3, maxLevel: 3, party: 4,
+      questType: '', tone: '', setting: '', gimmick: '', hooks: '', avoid: '', notes: '', specs: {}, runtime: 210,
+      created: Date.now(), updated: Date.now(), scenes: {},
+      encounters: [newEncounter('', 'moderate'), newEncounter('', 'high')],
+      npcs: [], clues: [], contingencies: [], statblocks: [], extras: [], rewards: {}, checks: {}
     };
-    $('#brew-download').onclick = () => download(slug(a.title) + '-homebrewery.md', source, 'text/markdown');
   }
-  function slug(s){return (s||'adventure-draft').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'adventure-draft'}
-  function download(name,text,mime){const blob=new Blob([text],{type:mime}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url)}
-  function renderLibrary(){let items=[...state.adventures],q=($('#library-search').value||'').toLowerCase().trim();if(q)items=items.filter(a=>[a.title,a.premise,a.setting,a.tone,a.hooks].join(' ').toLowerCase().includes(q));const sort=$('#library-sort').value;if(sort==='title')items.sort((a,b)=>a.title.localeCompare(b.title));else if(sort==='runtime')items.sort((a,b)=>a.runtime-b.runtime);else items.sort((a,b)=>b.updated-a.updated);$('#library-count').textContent=state.adventures.length;$('#library-grid').innerHTML=items.map(a=>`<article class="adventure-card"><div class="card-topline"><span class="tag">${escapeHTML(a.template||'FORMULA V1').toUpperCase()}</span><span class="card-date">${new Date(a.updated).toLocaleDateString()}</span></div><h3>${escapeHTML(a.title)}</h3><p>${escapeHTML(a.premise||'No premise yet. Open the draft to add one.')}</p><div class="card-meta"><span>L${a.minLevel}${a.maxLevel!==a.minLevel?`–${a.maxLevel}`:''}</span><span>${a.party} PCS</span><span>${minutes(a.runtime)}</span></div><div class="card-actions"><button data-open="${a.id}">Open draft ↗</button><label><input class="compare-check" type="checkbox" data-compare="${a.id}" ${state.compare.includes(a.id)?'checked':''} aria-label="Select ${escapeHTML(a.title)} for comparison"> Compare</label><button class="danger" data-delete="${a.id}">Delete</button></div></article>`).join('');$('#library-empty').hidden=items.length>0;$('#compare-count').textContent=`${state.compare.length}/2`;$('[id="compare-button"]').disabled=state.compare.length!==2}
-  function renderTemplates(){$('#template-grid').innerHTML=TEMPLATES.map(t=>`<article class="template-card"><div class="card-topline"><span class="tag">${t.tag}</span><span class="template-time">${minutes(t.runtime)}</span></div><div class="template-icon">${t.icon}</div><h3>${t.name}</h3><p>${t.blurb}</p><button class="button button-ghost" data-use-template="${t.id}">Use template →</button></article>`).join('')}
-  function compareView(){const [a,b]=state.compare.map(id=>state.adventures.find(x=>x.id===id));if(!a||!b)return;const col=x=>`<div class="compare-column"><span class="tag">${escapeHTML(x.template.toUpperCase())}</span><h2>${escapeHTML(x.title)}</h2><p><b>${x.minLevel}–${x.maxLevel} level · ${x.party} PCs · ${minutes(x.runtime)}</b></p><h3>Premise</h3><p>${escapeHTML(x.premise||'—')}</p><h3>Setting &amp; tone</h3><p>${escapeHTML(x.setting||'—')} · ${escapeHTML(x.tone||'—')}</p><h3>Hooks</h3><p>${escapeHTML(x.hooks||'—')}</p><h3>Timing &amp; combat math</h3>${x.encounters.map(e=>`<p><b>${escapeHTML(e.name)}</b> · ${escapeHTML(e.difficulty)} · ${fmt(e.xp)} / ${fmt(budget(x.balanceLevel,x.party,e.difficulty))} XP budget at level ${x.balanceLevel}</p>`).join('')}<button class="button button-ghost" data-open="${x.id}">Open this draft →</button></div>`;$('#compare-mount').innerHTML=col(a)+col(b)}
-  function modal(html){$('#modal-content').innerHTML=html;$('#modal-backdrop').hidden=false;$('#modal-close').focus()}function closeModal(){$('#modal-backdrop').hidden=true}
-  function showFormulaModal(){modal(`<div class="eyebrow" style="color:#a3814e">SOURCE DOCUMENT</div><h2>Danni One-Shot Formula v1</h2><p>This Studio is organized around the authoritative Library document <b>Danni One-Shot Formula v1</b>. Its requirements include the fixed adventure spine, an explicit <b>I. Call to Adventure</b>, at least two actual combats, redundant progression clues, additive runtime estimates, original scenario fiction, and a separated encounter-balance review.</p><p>The Studio is a drafting aid and quick reference. If a template or this interface differs from Formula v1, follow the formula document.</p><div class="section-prompt"><b>Balance default:</b> 2024 XP budgets by character level × actual party size. Combat One normally targets 80–100% of moderate; Combat Two 80–100% of high. XP totals must still be audited for damage spikes, CR above party level, enemy count, stat-block complexity, and counterplay.</div><div class="modal-actions"><button class="button button-primary" id="modal-ok">Got it</button></div>`);$('#modal-ok').onclick=closeModal}
-  function initBudgetPage(){const lvl=$('#balance-level'),party=$('#balance-party');for(let n=1;n<=15;n++){const o=document.createElement('option');o.value=n;o.textContent=`Level ${n}`;lvl.append(o)}function draw(){const l=Number(lvl.value),p=Number(party.value);$('#budget-result').innerHTML=`<div class="budget-total">BUDGETS · ${l} LEVEL × ${p} PCS</div>${budgetRows(l,p)}`}lvl.addEventListener('change',draw);party.addEventListener('change',draw);draw()}
-  function init(){fillLevels();runtimeUI();$('#runtime').addEventListener('change',runtimeUI);$('#starter-form').addEventListener('submit',e=>{e.preventDefault();const min=Number($('#level-min').value),max=Number($('#level-max').value);newAdventure({premise:$('#premise').value,setting:$('#setting').value,tone:$('#tone').value,hooks:$('#hooks').value,minLevel:min,maxLevel:max,party:$('#party-size').value,runtime:runtimeValue()},selectedTemplate);selectedTemplate='standard'});$$('.nav-item').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.view==='home'){showView('home')}else if(b.dataset.view==='library'){renderLibrary();showView('library')}else if(b.dataset.view==='templates'){renderTemplates();showView('templates')}else if(b.dataset.view==='formula'||b.dataset.view==='rules'){showView(b.dataset.view)}}));$$('[data-go="formula"], [data-go="rules"]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.go)));$('#save-top').addEventListener('click',()=>{if(current()){persist();toast('Draft saved')}else toast('Create a draft to start saving')});$('#open-templates').addEventListener('click',()=>{renderTemplates();showView('templates')});$('#new-from-library').addEventListener('click',()=>showView('home'));$('#library-search').addEventListener('input',renderLibrary);$('#library-sort').addEventListener('change',renderLibrary);$('#library-grid').addEventListener('click',e=>{const o=e.target.closest('[data-open]'),d=e.target.closest('[data-delete]');if(o)openAdventure(o.dataset.open);if(d){if(confirm('Delete this draft? It will be removed from every device.')){state.adventures=state.adventures.filter(a=>a.id!==d.dataset.delete);state.compare=state.compare.filter(id=>id!==d.dataset.delete);persist();renderLibrary()}}});$('#library-grid').addEventListener('change',e=>{if(e.target.dataset.compare){const id=e.target.dataset.compare;if(e.target.checked&&state.compare.length<2)state.compare.push(id);else if(e.target.checked){e.target.checked=false;toast('Choose up to two drafts')}else state.compare=state.compare.filter(x=>x!==id);renderLibrary()}});$('#compare-button').addEventListener('click',()=>{compareView();showView('compare')});$('#compare-mount').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)openAdventure(b.dataset.open)});$('#template-grid').addEventListener('click',e=>{const b=e.target.closest('[data-use-template]');if(!b)return;const t=TEMPLATES.find(x=>x.id===b.dataset.useTemplate);selectedTemplate=t.id;$('#setting').value=t.setting;$('#tone').value=t.tone;$('#hooks').value=t.hooks;$('#runtime').value=t.runtime;runtimeUI();showView('home');$('#premise').focus()});$$('[data-go="library"]').forEach(b=>b.addEventListener('click',()=>{renderLibrary();showView('library')}));$('#modal-close').addEventListener('click',closeModal);$('#modal-backdrop').addEventListener('click',e=>{if(e.target.id==='modal-backdrop')closeModal()});$('#modal-content').addEventListener('click',e=>{if(e.target.id==='modal-ok')closeModal()});initBudgetPage();renderTemplates();$('#library-count').textContent=state.adventures.length;$('#library-count').title='Saved drafts';$$('.source-badge').forEach(b=>b.addEventListener('click',showFormulaModal));$$('.source-badge').forEach(b=>b.style.cursor='pointer');
-    if(state.current&&state.adventures.some(a=>a.id===state.current)){renderEditor();showView('editor')}else showView('home');
+
+  /* Fill in anything missing, and convert drafts from the first studio.
+     Leaves `updated` alone so opening a draft never looks like an edit. */
+  function upgrade(a) {
+    if (!a) return a;
+    const blank = blankDraft();
+    for (const k of Object.keys(blank)) if (a[k] === undefined && k !== 'v') a[k] = blank[k];
+    while (a.encounters.length < 2) a.encounters.push(newEncounter('', a.encounters.length ? 'high' : 'moderate'));
+    if (a.v === 2) return a;
+
+    const old = ['using','history','call','invest','combat1','escalation','climax','reveal','conclusion'];
+    (a.sections || []).forEach((s, i) => {
+      if (!has(s.body)) return;
+      if (old[i]) a.scenes[old[i]] = { ...a.scenes[old[i]], body: s.body, ...(old[i] === 'reveal' ? { on: true } : {}) };
+      else a.extras.push({ id: uid(), name: 'Appendix notes', text: s.body });
+    });
+    a.encounters.forEach(e => { if (/^(III\. First Combat|V\. Climactic Combat|Optional Combat)$/.test(e.name || '')) e.name = ''; });
+    a.npcs = a.npcs.map(n => ({ id: n.id || uid(), name: n.name || '', role: n.role || '', info: n.notes || '' }));
+    a.clues = a.clues.map(c => ({ id: c.id || uid(), name: c.name || '', where: c.role || '', alt: c.notes || '' }));
+    (a.locations || []).forEach(l => a.extras.push({
+      id: l.id || uid(), name: l.name || 'Location', text: [l.role, l.notes].filter(has).join('\n\n') }));
+    delete a.sections; delete a.locations; delete a.template; delete a.balanceLevel;
+    a.v = 2;
+    return a;
+  }
+
+  const current = () => upgrade(state.adventures.find(a => a.id === state.current));
+
+  function persist() {
+    try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (err) { toast('This browser is out of space to save drafts'); }
+    counts();
+    if (window.StudioSync) StudioSync.changed(state.adventures);
+  }
+  function touch(a) { a.updated = Date.now(); persist(); }
+  function counts() { $('#library-count').textContent = state.adventures.length || ''; }
+
+  /* "encounters.0.trigger" and friends. */
+  function getPath(a, path) { return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), a); }
+  function setPath(a, path, value) {
+    const keys = path.split('.'), last = keys.pop();
+    let o = a;
+    for (const k of keys) { if (o[k] == null) o[k] = {}; o = o[k]; }
+    o[last] = value;
+  }
+
+  /* ---------------- what the draft adds up to ---------------- */
+
+  const scene = (a, id) => a.scenes[id] || {};
+  const revealOn = a => scene(a, 'reveal').on ?? a.questType === 'mystery';
+  const encounterFields = i => i === 1 ? E.CLIMAX : E.COMBAT_ONE;
+  const encounterStarted = (e, i) => encounterFields(i).some(f => has(e[f.k]));
+  const encounterReady = (e, i) => has(e.objective) && has(e.trigger) && has(e.monsters);
+
+  /* The playable scenes in running order, numbered. */
+  function playable(a) {
+    const list = [{ id: 'call' }, { id: 'invest' }, { id: 'combat1', enc: 0 }, { id: 'escalation' }];
+    a.encounters.slice(2).forEach((e, i) => list.push({ id: `extra:${e.id}`, enc: i + 2 }));
+    list.push({ id: 'climax', enc: 1 });
+    if (revealOn(a)) list.push({ id: 'reveal' });
+    return list.map((s, i) => {
+      const base = section(s.id) || { name: 'Extra combat', combat: true, words: [300, 600], tip: 'Only when the premise calls for it. It adds to the runtime.' };
+      const given = s.enc !== undefined ? a.encounters[s.enc].name : scene(a, s.id).name;
+      const name = base.fixed ? base.name : (has(given) ? given.trim() : base.name);
+      const mins = s.enc > 1 ? (a.encounters[s.enc].mins ?? E.MINUTES.extra) : (scene(a, s.id).mins ?? E.MINUTES[s.id]);
+      return { ...s, base, name, number: ROMAN[i], title: `${ROMAN[i]}. ${name}`, mins: Number(mins) || 0 };
+    });
+  }
+
+  function runtime(a) {
+    return playable(a).reduce((n, s) => n + s.mins, 0)
+      + (Number(scene(a, 'conclusion').mins ?? E.MINUTES.conclusion) || 0) + E.BUFFER;
+  }
+
+  function target(a, id) {
+    const s = section(id);
+    if (!s) return [300, 600];
+    if (id === 'invest' && a.questType === 'mystery') return [600, 1000];
+    if (id === 'history' && a.questType === 'mystery') return [250, 600];
+    return s.words;
+  }
+
+  /* Words in one section, counting what the finished module would print. */
+  function sectionWords(a, id) { return words(sectionMarkdown(a, id).replace(/^#+ .*$/gm, '').replace(/[*>_]/g, ' ')); }
+  function mainWords(a) {
+    return ['using','history', ...playable(a).map(s => s.id), 'conclusion','rewards','quickref'].reduce((n, id) => n + sectionWords(a, id), 0);
+  }
+
+  /* Every DC mentioned in a scene, for the quick reference. */
+  function findDCs(a) {
+    const out = [];
+    playable(a).forEach(s => {
+      const text = sceneText(a, s).replace(/\*/g, '');
+      const seen = new Set();
+      for (const m of text.matchAll(/\bDC\s?(\d+)((?:\s+[A-Z][a-z]+){0,3}(?:\s*\([A-Z][A-Za-z ’']+\))?)/g)) {
+        const label = `DC ${m[1]}${m[2].replace(/\s+/g, ' ')}`.trim();
+        if (!seen.has(label)) { seen.add(label); out.push({ label, where: s.title }); }
+      }
+    });
+    return out;
+  }
+  function sceneText(a, s) {
+    const parts = Object.values(scene(a, s.id)).filter(v => typeof v === 'string');
+    if (s.enc !== undefined) parts.push(...encounterFields(s.enc).map(f => a.encounters[s.enc][f.k] || ''));
+    return parts.join('\n');
+  }
+
+  function budget(level, party, diff) {
+    return (E.BUDGETS[Number(level)] || E.BUDGETS[1])[{ low: 0, moderate: 1, high: 2 }[diff] ?? 1] * Number(party || 4);
+  }
+
+  /* The document's final quality control. `test` means the studio can tell;
+     everything else is Danni's to tick. */
+  const CHECKS = [
+    { id: 'quest', text: 'Quest type chosen', test: a => !!quest(a), go: 'setup' },
+    { id: 'history', text: 'History included', test: a => has(scene(a, 'history').body), go: 'history' },
+    { id: 'call', text: 'Call to Adventure included', test: a => has(scene(a, 'call').body), go: 'call' },
+    { id: 'knows', text: 'Quest giver information included', test: a => has(scene(a, 'call').giver) && has(scene(a, 'call').free), go: 'call' },
+    { id: 'combats', text: 'At least two actual combats, each with an objective, trigger and enemies', test: a => a.encounters.filter(encounterReady).length >= 2, go: 'combat1' },
+    { id: 'notmany', text: 'No more than three combats without a strong reason', test: a => a.encounters.length <= 3, go: 'climax' },
+    { id: 'forward', text: 'Combat One advances the adventure', test: a => has(a.encounters[0].forward), go: 'combat1' },
+    { id: 'escalation', text: 'Escalation between the combats', test: a => has(scene(a, 'escalation').body), go: 'escalation' },
+    { id: 'mechanic', text: 'Finale has a distinctive mechanic', test: a => has(a.encounters[1].mechanic), go: 'climax' },
+    { id: 'clues', text: 'Every essential clue has a second way to find it', test: a => a.clues.length > 0 && a.clues.every(c => has(c.where) && has(c.alt)), go: 'quickref' },
+    { id: 'detours', text: 'Player-choice contingencies included', test: a => a.contingencies.some(c => has(c.name) && has(c.text)), go: 'quickref' },
+    { id: 'npcs', text: 'Major NPCs written up', test: a => a.npcs.some(n => has(n.name) && has(n.motivation)), go: 'npcs' },
+    { id: 'max', text: 'Runtime is six hours or less', test: a => runtime(a) <= 360, go: 'setup' },
+    { id: 'why', text: 'Anything over four hours is explained', test: a => runtime(a) <= 240 || has(a.runtimeWhy), go: 'check' },
+    { id: 'original', text: 'NPCs and locations are original' },
+    { id: 'investigation', text: 'Real investigation' },
+    { id: 'exploration', text: 'Real exploration' },
+    { id: 'social', text: 'Meaningful NPC interaction' },
+    { id: 'finale', text: 'The finale matters more than the earlier fights' },
+    { id: 'reveal', text: 'There’s a reveal or twist, or playing it straight is better' },
+    { id: 'scaled', text: 'Level and party size show in the mechanics' },
+    { id: 'loot', text: 'Rewards suit the level' },
+    { id: 'stats', text: 'Every custom or modified creature has a stat block' },
+    { id: 'runnable', text: 'A DM could run it without inventing anything critical' }
+  ];
+  const passed = (a, c) => c.test ? c.test(a) : !!a.checks[c.id];
+
+  /* ---------------- form pieces ---------------- */
+
+  const input = (a, path, label, hint = '', cls = '') =>
+    `<label class="pp-field ${cls}"><span class="pp-field-label">${label}</span><input data-p="${path}" value="${esc(getPath(a, path))}" placeholder="${esc(hint)}"></label>`;
+  const area = (a, path, label, hint = '', rows = 3, cls = '') =>
+    `<label class="pp-field ${cls}"><span class="pp-field-label">${label}</span><textarea data-p="${path}" rows="${rows}" placeholder="${esc(hint)}">${esc(getPath(a, path))}</textarea></label>`;
+  const select = (a, path, label, options, cls = '') =>
+    `<label class="pp-field ${cls}"><span class="pp-field-label">${label}</span><select data-p="${path}" data-type="${typeof options[0][0]}">${options.map(([v, t]) => `<option value="${v}" ${getPath(a, path) == v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+  const btn = (text, attrs, cls = 'pp-btn-quiet pp-btn-sm') => `<button type="button" class="pp-btn ${cls}" ${attrs}>${text}</button>`;
+
+  const LEVELS = Array.from({ length: 20 }, (_, i) => [i + 1, `Level ${i + 1}`]);
+  const PARTY = [1,2,3,4,5,6,7,8].map(n => [n, `${n} character${n > 1 ? 's' : ''}`]);
+  const SPECS = [['monster','Monster or enemy'],['npc','NPC'],['location','Location'],['puzzle','Puzzle'],['twist','Twist or reveal'],['reward','Item or reward'],['combat','Combat preference']];
+
+  function questPicker(a) {
+    const q = quest(a);
+    return `<div class="os-quest"><span class="pp-field-label" id="quest-label">Quest type</span>
+      <div class="pp-chip-group" role="group" aria-labelledby="quest-label">${E.QUESTS.map(x =>
+        `<button type="button" class="pp-chip" data-quest="${x.id}" aria-pressed="${a.questType === x.id}">${x.name}</button>`).join('')}</div>
+      ${q ? `<p class="os-note"><b>${q.name}</b> leans on ${q.emphasize.join(', ')}. ${q.rule}</p>` : ''}</div>`;
+  }
+
+  /* The input form, used for a new adventure and for changing an old one. */
+  function setupFields(a) {
+    const times = [120,150,180,210,240,270,300,330,360];
+    if (!times.includes(Number(a.runtime))) times.push(Number(a.runtime));
+    return `<div class="os-fields">
+      ${area(a, 'premise', 'Concept', 'What is this one-shot about?', 3, 'wide')}
+      ${select(a, 'minLevel', 'Party level, from', LEVELS)}
+      ${select(a, 'maxLevel', 'Party level, to', LEVELS)}
+      ${select(a, 'party', 'Party size', PARTY)}
+      <div class="wide" data-questbox>${questPicker(a)}</div>
+      <p class="os-optional wide">Optional. Anything left blank is open to invention.</p>
+      ${input(a, 'tone', 'Tone', 'Eerie, hopeful, darkly funny…')}
+      ${input(a, 'setting', 'Setting')}
+      ${input(a, 'gimmick', 'Gimmick')}
+      ${area(a, 'hooks', 'Must include', '', 2)}
+      ${area(a, 'avoid', 'Avoid', '', 2)}
+      ${area(a, 'notes', 'Other notes', '', 2)}
+      ${select(a, 'runtime', 'Desired runtime', times.map(n => [n, duration(n)]))}
+      <details class="wide os-more" ${Object.values(a.specs).some(has) ? 'open' : ''}><summary>Specific monster, NPC, location, puzzle, twist or reward</summary>
+        <div class="os-fields">${SPECS.map(([k, l]) => input(a, `specs.${k}`, l)).join('')}</div></details>
+    </div>`;
+  }
+
+  /* Lists: NPCs, clues, contingencies, stat blocks, extras. */
+  const LISTS = {
+    npcs: { one: 'NPC', fields: a => p => `<div class="os-fields">${input(a, p + 'name', 'Name')}${input(a, p + 'role', 'Role')}${input(a, p + 'impression', 'First impression')}
+      ${area(a, p + 'personality', 'Personality', '', 2)}${area(a, p + 'motivation', 'Motivation', '', 2)}${area(a, p + 'relationship', 'Relationship to the quest', '', 2)}
+      ${area(a, p + 'secret', 'Secret, if any', '', 2)}${area(a, p + 'info', 'Essential information', 'What they know that the party needs', 2, 'span2')}</div>` },
+    clues: { one: 'clue', fields: a => p => `<div class="os-fields">${input(a, p + 'name', 'Clue')}${area(a, p + 'where', 'Where or how it’s found', '', 2)}${area(a, p + 'alt', 'Another way to find it', '', 2)}</div>` },
+    contingencies: { one: 'contingency', fields: a => p => `<div class="os-fields">${input(a, p + 'name', 'If the party…', 'refuses the job')}${area(a, p + 'text', 'How to handle it', '', 2, 'span2')}</div>` },
+    statblocks: { one: 'stat block', fields: a => p => `<div class="os-fields">${input(a, p + 'name', 'Creature')}${select(a, p + 'kind', 'Kind', [['original','Original'],['modified','Modified'],['reskinned','Reskinned'],['official','Official']])}
+      ${area(a, p + 'text', 'Stat block', 'AC, HP, speed, abilities, traits, actions, behavior. Markdown works.', 9, 'wide')}</div>` },
+    extras: { one: 'entry', fields: a => p => `<div class="os-fields">${input(a, p + 'name', 'Name', 'Item, puzzle, handout, table…', 'wide')}${area(a, p + 'text', 'Details', '', 5, 'wide')}</div>` }
+  };
+  function listEditor(a, kind, heading = '') {
+    const L = LISTS[kind];
+    return `<div class="os-list"><div class="os-row">${heading ? `<h3>${heading}</h3>` : ''}<span class="os-sp"></span>${btn(`Add ${L.one}`, `data-add="${kind}"`)}</div>
+      ${a[kind].map((x, i) => `<div class="os-item">${L.fields(a)(`${kind}.${i}.`)}<button type="button" class="os-textlink danger" data-del="${kind}" data-id="${x.id}">Remove ${L.one}</button></div>`).join('')}</div>`;
+  }
+
+  /* ---------------- the editor ---------------- */
+
+  /* Everything in the left-hand outline. */
+  function outline(a) {
+    return [{ id: 'setup', title: 'Adventure details' }, { id: 'using', title: 'Using This Adventure' }, { id: 'history', title: 'History' },
+      ...playable(a).map(s => ({ id: s.id, title: s.title })),
+      ...['conclusion','rewards','quickref','statblocks','npcs','extras'].map(id => ({ id, title: section(id).name })),
+      { id: 'check', title: 'Final check' }];
+  }
+  function outlineNote(a, id) {
+    if (id === 'setup') return '';
+    if (id === 'check') return `${CHECKS.filter(c => passed(a, c)).length}/${CHECKS.length}`;
+    if (['statblocks','npcs','extras'].includes(id)) return a[id].length || '';
+    const n = sectionWords(a, id);
+    return n ? fmt(n) : '';
+  }
+  function outlineHTML(a) {
+    return outline(a).map(s => `<button type="button" data-step="${s.id}" ${s.id === step ? 'aria-current="step"' : ''}><span>${esc(s.title)}</span><small>${outlineNote(a, s.id)}</small></button>`).join('')
+      + (revealOn(a) ? '' : btn('Add a separate reveal', 'data-action="reveal-on"'))
+      + btn('Add a combat scene', 'data-action="add-combat"');
+  }
+
+  function metaLine(a) {
+    const level = a.minLevel === a.maxLevel ? `Level ${a.minLevel}` : `Levels ${a.minLevel}–${a.maxLevel}`;
+    return [level, `${a.party} character${a.party > 1 ? 's' : ''}`, quest(a)?.name, `about ${duration(runtime(a))}`, `${fmt(mainWords(a))} words`].filter(Boolean).join(' · ');
+  }
+
+  function renderEditor() {
+    const a = current();
+    if (!a) return;
+    if (!outline(a).some(s => s.id === step)) step = 'setup';
+    $('#editor-mount').innerHTML = `
+      <div class="pp-panel os-draft-head">
+        <input class="os-title-input" data-p="title" value="${esc(a.title)}" aria-label="Adventure title">
+        <p class="os-meta" id="draft-meta">${esc(metaLine(a))}</p>
+        <div class="os-row">
+          ${btn('Copy the brief', 'data-action="brief"', 'pp-btn-sm')}
+          ${btn('Homebrewery', 'data-action="homebrewery"')}
+          ${btn('Markdown', 'data-action="export-md"')}
+          ${btn('Backup file', 'data-action="export-json"')}
+          ${btn('Duplicate', 'data-action="duplicate"')}
+        </div>
+      </div>
+      <div class="os-desk">
+        <nav class="pp-panel os-outline" id="outline" aria-label="Adventure sections">${outlineHTML(a)}</nav>
+        <div class="pp-panel os-sheet" id="sheet">${sheetHTML(a)}</div>
+      </div>`;
+  }
+  /* Redraw the numbers around the sheet without touching what's being typed. */
+  function refreshAround(a) {
+    $('#outline').innerHTML = outlineHTML(a);
+    $('#draft-meta').textContent = metaLine(a);
+    const w = $('#sheet-words');
+    if (w) w.innerHTML = wordLine(a, step);
+  }
+  function openStep(id) {
+    step = id;
+    renderEditor();
+    const here = $('#outline [aria-current]');
+    here.focus({ preventScroll: true });
+    $('#outline').scrollLeft = here.offsetLeft - 40;
+    const sheet = $('#sheet'), top = sheet.getBoundingClientRect().top;
+    if (top < 0 || top > innerHeight * .6) sheet.scrollIntoView({ block: 'start' });
+  }
+
+  function wordLine(a, id) {
+    const t = target(a, id);
+    if (!t) return '';
+    return `${fmt(sectionWords(a, id))} words <span>aim for ${fmt(t[0])}–${fmt(t[1])}</span>`;
+  }
+
+  function sheetHTML(a) {
+    if (step === 'setup') return `<h2 class="os-h">Adventure details</h2><div class="os-fields">${input(a, 'subtitle', 'Subtitle', 'One line for the cover', 'wide')}</div>${setupFields(a)}`;
+    if (step === 'check') return checkHTML(a);
+
+    const s = playable(a).find(x => x.id === step);
+    const base = s ? s.base : section(step);
+    const t = target(a, step);
+    const head = `<h2 class="os-h">${esc(s ? s.title : base.name)}</h2><p class="os-tip">${base.tip}</p>
+      ${t ? `<p class="os-words" id="sheet-words">${wordLine(a, step)}</p>` : ''}
+      ${base.needs ? `<ul class="os-needs">${base.needs.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}
+      ${step === 'invest' || step === 'escalation' ? (q => q ? `<p class="os-note"><b>${q.name}</b> leans on ${q.emphasize.join(', ')}. ${q.rule}</p>` : '')(quest(a)) : ''}`;
+    return head + sheetBody(a, s);
+  }
+
+  function sheetBody(a, s) {
+    const p = `scenes.${step}.`;
+    const readAloud = area(a, p + 'readAloud', 'Read-aloud text', 'What the characters see, hear and smell. 50–150 words, nothing they shouldn’t know yet.', 3, 'wide');
+    const extraEnc = s && s.enc > 1;
+    const minsPath = extraEnc ? `encounters.${s.enc}.mins` : p + 'mins';
+    const minsNow = s ? s.mins : (scene(a, step).mins ?? E.MINUTES[step]);
+    const mins = `<label class="pp-field"><span class="pp-field-label">Minutes at the table</span><input type="number" min="0" step="5" data-p="${minsPath}" data-type="number" value="${minsNow}"></label>`;
+
+    if (s && s.enc !== undefined) {
+      const e = a.encounters[s.enc], q = `encounters.${s.enc}.`;
+      return `<div class="os-fields">${input(a, q + 'name', 'Scene name', 'Name it for what happens here', 'span2')}${mins}
+        ${readAloud}${area(a, p + 'body', 'Setup', 'What leads into the fight', 4, 'wide')}</div>
+        <div class="os-fields os-two">${encounterFields(s.enc).map(f => area(a, q + f.k, f.label, f.hint, 3)).join('')}</div>
+        ${balanceHTML(a, s.enc)}
+        ${extraEnc ? `<button type="button" class="os-textlink danger" data-del="encounters" data-id="${e.id}">Remove this combat</button>` : ''}`;
+    }
+    switch (step) {
+      case 'call': return `<div class="os-fields">${readAloud}${area(a, p + 'body', 'The scene', '', 8, 'wide')}${mins}</div>
+        <h3>What ${esc(scene(a, 'call').giver || 'the quest giver')} knows</h3>
+        <div class="os-fields os-two">${input(a, p + 'giver', 'Quest giver', '', 'wide')}
+          ${area(a, p + 'free', 'Freely given', 'One fact per line')}${area(a, p + 'asked', 'If asked the right question', 'One fact per line')}
+          ${area(a, p + 'check', 'Through a check', 'One per line, with the DC')}${area(a, p + 'beliefs', 'What they have wrong', 'One per line')}</div>`;
+      case 'invest': case 'escalation': case 'reveal':
+        return `<div class="os-fields">${input(a, p + 'name', 'Scene name', 'Name it for what happens here', 'span2')}${mins}${readAloud}${area(a, p + 'body', 'The scene', '', 14, 'wide')}</div>
+          ${step === 'reveal' ? '<button type="button" class="os-textlink" data-action="reveal-off">The reveal happens in the climax; leave this section out</button>' : ''}`;
+      case 'conclusion': return `<div class="os-fields">${area(a, p + 'body', 'Conclusion', '', 12, 'wide')}${mins}</div>`;
+      case 'rewards': return `<div class="os-fields os-two">${area(a, 'rewards.cash', 'Gold and treasure')}${area(a, 'rewards.items', 'Items and consumables')}
+        ${area(a, 'rewards.social', 'Favors, titles and connections')}${area(a, 'rewards.xp', 'XP, if you’re using it')}</div>`;
+      case 'quickref': return quickrefHTML(a);
+      case 'statblocks': case 'npcs': case 'extras': return listEditor(a, step);
+      default: return `<div class="os-fields">${area(a, p + 'body', section(step).name, '', 14, 'wide')}</div>
+        ${step === 'using' && !has(scene(a, 'using').body) ? btn('Write a starting version', 'data-action="using"') : ''}`;
+    }
+  }
+
+  function quickrefHTML(a) {
+    const dcs = findDCs(a);
+    return `${listEditor(a, 'clues', 'Essential clues')}${listEditor(a, 'contingencies', 'Contingencies')}
+      <h3>Filled in from the rest of the draft</h3>
+      <dl class="os-dl">
+        <dt>Adventure flow</dt><dd>${playable(a).map(s => esc(s.title)).join('<br>')}<br>Conclusion</dd>
+        <dt>Major NPCs</dt><dd>${a.npcs.filter(n => has(n.name)).map(n => esc([n.name, n.role].filter(has).join(', '))).join('<br>') || 'Add them in Appendix B.'}</dd>
+        <dt>Combat</dt><dd>${playable(a).filter(s => s.enc !== undefined).map(s => `${esc(s.name)}: ${esc(a.encounters[s.enc].monsters || 'no enemies yet')}`).join('<br>')}</dd>
+        <dt>Important DCs</dt><dd>${dcs.map(d => `${esc(d.label)} <small>${esc(d.where)}</small>`).join('<br>') || 'Any “DC 13 Wisdom (Insight)” written in a scene shows up here.'}</dd>
+      </dl>`;
+  }
+
+  function balanceHTML(a, i) {
+    return `<div class="os-balance"><h3>XP budget</h3><div class="os-fields">
+      ${select(a, `encounters.${i}.difficulty`, 'Difficulty', [['low','Low'],['moderate','Moderate'],['high','High']])}
+      <label class="pp-field"><span class="pp-field-label">XP of all enemies</span><input type="number" min="0" step="25" data-p="encounters.${i}.xp" data-type="number" value="${Number(a.encounters[i].xp) || 0}"></label>
+      </div><div id="budget-line">${budgetLine(a, i)}</div>
+      <p class="os-tip">2024 budget for the lowest party level. It’s a guide, not a safety guarantee. <a href="${RULES_PDF}#page=261" target="_blank" rel="noopener">SRD monsters</a></p></div>`;
+  }
+  function budgetLine(a, i) {
+    const e = a.encounters[i], b = budget(a.minLevel, a.party, e.difficulty), pct = Math.round((Number(e.xp) || 0) / b * 100);
+    const say = !e.xp ? `The budget is ${fmt(b)} XP.` : `${fmt(e.xp)} of ${fmt(b)} XP (${pct}%). ` +
+      (pct > 100 ? 'Over budget: change the mix of enemies.' : pct < 80 ? 'On the light side.' : 'Right in range.');
+    return `<div class="os-meter ${pct > 100 ? 'over' : ''}"><i style="width:${Math.min(100, pct)}%"></i></div><p>${say}</p>`;
+  }
+
+  function checkHTML(a) {
+    const total = runtime(a), n = mainWords(a), diff = total - a.runtime;
+    const row = c => c.test
+      ? `<li class="${passed(a, c) ? 'ok' : ''}"><span aria-hidden="true">${passed(a, c) ? '✓' : '○'}</span><span>${c.text}${passed(a, c) ? '<span class="os-sr"> (done)</span>' : ` <button type="button" class="os-textlink" data-step="${c.go}">Go there</button>`}</span></li>`
+      : `<li class="${passed(a, c) ? 'ok' : ''}"><label class="pp-check"><input type="checkbox" data-check="${c.id}" ${passed(a, c) ? 'checked' : ''}> ${c.text}</label></li>`;
+    return `<h2 class="os-h">Final check</h2>
+      <h3>Runtime</h3>
+      <p>About <b>${duration(total)}</b>, against a target of ${duration(a.runtime)}. ${total > 360 ? 'That’s over the six-hour maximum: cut or combine something.' : Math.abs(diff) <= 30 ? 'That fits.' : diff > 0 ? 'Cut something or raise the target.' : 'There’s room for more.'}</p>
+      <dl class="os-dl os-times">${playable(a).map(s => `<dt>${esc(s.title)}</dt><dd>${s.mins} min</dd>`).join('')}<dt>Conclusion</dt><dd>${Number(scene(a, 'conclusion').mins ?? E.MINUTES.conclusion)} min</dd><dt>Transitions and overrun</dt><dd>${E.BUFFER} min</dd></dl>
+      ${total > 240 || has(a.runtimeWhy) ? area(a, 'runtimeWhy', 'What makes it longer than four hours') : ''}
+      <h3>Length</h3><p><b>${fmt(n)}</b> words without the appendices. A 3–4 hour adventure usually runs 3,500–6,000.</p>
+      <h3>The studio can tell</h3><ul class="os-checks">${CHECKS.filter(c => c.test).map(row).join('')}</ul>
+      <h3>Yours to judge</h3><ul class="os-checks">${CHECKS.filter(c => !c.test).map(row).join('')}</ul>`;
+  }
+
+  /* ---------------- the finished module ---------------- */
+
+  const lines = s => String(s || '').split('\n').map(x => x.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean);
+  const quote = s => String(s).trim().split('\n').map(l => `> ${l}`.trimEnd()).join('\n');
+  const join = parts => parts.filter(has).join('\n\n');
+
+  /* `f` swaps in Homebrewery's boxes; plain Markdown uses the document's own style. */
+  const PLAIN = {
+    readAloud: s => quote(s),
+    knows: (name, items) => `### What ${name} Knows\n\n${items.map((x, i) => `${i + 1}. ${x}`).join('\n')}`,
+    statblock: b => join([`## ${b.name || 'Unnamed creature'}`, b.kind ? `*${b.kind[0].toUpperCase() + b.kind.slice(1)}*` : '', b.text])
+  };
+  const BREW = {
+    readAloud: s => `{{purple,#book,text-align:center,background:#aa88aa55,padding:5px,\n{{font-family:ScalySansRemake ${s.trim()} }}\n}}`,
+    knows: (name, items) => `{{descriptive\n##### What ${name} Knows\n${items.map(x => `* ${x}`).join('\n')}\n}}`,
+    statblock: b => `{{monster,frame\n## ${b.name || 'Unnamed creature'}\n${(b.text || '').trim()}\n}}`
+  };
+
+  function sectionMarkdown(a, id, f = PLAIN) {
+    const s = playable(a).find(x => x.id === id), d = scene(a, id);
+    if (s && s.enc !== undefined) {
+      const e = a.encounters[s.enc], rows = encounterFields(s.enc).filter(x => has(e[x.k])).map(x => `**${x.mark}:** ${e[x.k].trim()}`);
+      return join([`# ${s.title}`, has(d.readAloud) ? f.readAloud(d.readAloud) : '', d.body, rows.length ? `### Combat: ${s.name}` : '', ...rows]);
+    }
+    if (id === 'call') {
+      const items = [...lines(d.free), ...lines(d.asked).map(x => `If asked: ${x}`), ...lines(d.check), ...lines(d.beliefs).map(x => `Believes, wrongly: ${x}`)];
+      return join([`# ${s.title}`, has(d.readAloud) ? f.readAloud(d.readAloud) : '', d.body, items.length ? f.knows(d.giver || 'the Quest Giver', items) : '']);
+    }
+    if (s) return join([`# ${s.title}`, has(d.readAloud) ? f.readAloud(d.readAloud) : '', d.body]);
+    if (id === 'rewards') {
+      const r = a.rewards;
+      return join(['## Experience & Rewards', ...[['Treasure', r.cash], ['Items', r.items], ['Favors and connections', r.social], ['XP', r.xp]].filter(x => has(x[1])).map(([l, t]) => `**${l}:** ${t.trim()}`)]);
+    }
+    if (id === 'quickref') return quickrefMarkdown(a);
+    if (id === 'statblocks') return a.statblocks.length ? join(['# Appendix A: Stat Blocks', ...a.statblocks.map(f.statblock)]) : '';
+    if (id === 'npcs') return a.npcs.length ? join(['# Appendix B: Important NPCs', ...a.npcs.map(n => join([`### ${n.name || 'Unnamed NPC'}`,
+      ...[['Role', n.role], ['First impression', n.impression], ['Personality', n.personality], ['Motivation', n.motivation], ['Relationship to the quest', n.relationship], ['Secret', n.secret], ['Essential information', n.info]]
+        .filter(x => has(x[1])).map(([l, t]) => `**${l}:** ${t.trim()}`)]))]) : '';
+    if (id === 'extras') return a.extras.length ? join(['# Appendix C: Optional Material', ...a.extras.map(x => join([`### ${x.name || 'Untitled'}`, x.text]))]) : '';
+    if (id === 'using' || id === 'history') return join([`## ${section(id).name}`, d.body]);
+    return join([`# ${section(id).name}`, d.body]);
+  }
+
+  function quickrefMarkdown(a) {
+    const block = (title, rows) => rows.length ? `### ${title}\n\n${rows.map(r => `- ${r}`).join('\n')}` : '';
+    const one = s => String(s || '').trim().replace(/\s*\n+\s*/g, '; ');
+    return join(['# DM Quick Reference',
+      block('Adventure Flow', [...playable(a).map(s => s.title), 'Conclusion']),
+      block('Major NPCs', a.npcs.filter(n => has(n.name)).map(n => `**${n.name}:** ${[n.role, n.motivation, n.info].filter(has).map(one).join('. ')}`)),
+      block('Essential Clues', a.clues.filter(c => has(c.name)).map(c => `**${c.name}:** ${one(c.where)}${has(c.alt) ? ` *Or:* ${one(c.alt)}` : ''}`)),
+      block('Combat', playable(a).filter(s => s.enc !== undefined && encounterStarted(a.encounters[s.enc], s.enc)).map(s => {
+        const e = a.encounters[s.enc];
+        return `**${s.name}:** ${[['Enemies', e.monsters], ['Objective', e.objective], ['Mechanic', e.mechanic], ['Tactics', e.tactics]].filter(x => has(x[1])).map(([l, t]) => `${l}: ${one(t)}`).join(' / ')}`;
+      })),
+      block('Important DCs', findDCs(a).map(d => `**${d.label}** (${d.where})`)),
+      block('Contingencies', a.contingencies.filter(c => has(c.name)).map(c => `**If the party ${c.name.trim().replace(/[:.]$/, '')}:** ${one(c.text)}`))]);
+  }
+
+  const levelText = a => a.minLevel === a.maxLevel ? `level ${a.minLevel}` : `level ${a.minLevel}–${a.maxLevel}`;
+  const order = a => ['using','history', ...playable(a).map(s => s.id), 'conclusion','rewards','quickref','statblocks','npcs','extras'];
+
+  function moduleMarkdown(a) {
+    return join([`# ${a.title}`, has(a.subtitle) ? `*${a.subtitle.trim()}*` : '',
+      [`**Recommended Party:** ${a.party} ${levelText(a)} characters`, `**Quest Type:** ${quest(a)?.name || '—'}`,
+       `**Estimated Runtime:** ${duration(runtime(a))}${has(a.runtimeWhy) ? ` (${a.runtimeWhy.trim()})` : ''}`, `**Tone:** ${a.tone || '—'}`].join('  \n'),
+      ...order(a).map(id => sectionMarkdown(a, id))]) + '\n';
+  }
+
+  /* Laid out like The Quackening: cover, then ## headings in two columns. */
+  function brewMarkdown(a) {
+    const part = id => sectionMarkdown(a, id, BREW).replace(/^# /gm, '## ');
+    const cover = `{{frontCover}}\n\n{{logo ![](/assets/naturalCritLogoWhite.svg)}}\n\n# ${a.title.toUpperCase()}\n___\n\n{{banner HOMEBREW}}\n\n{{footnote\n${a.subtitle || a.premise}\n:\n*For a party of ${a.party} ${levelText(a)} characters.*\n}}`;
+    const page = '\n\n{{pageNumber,auto}}\n\n\\page\n\n';
+    const main = ['using','history', ...playable(a).map(s => s.id), 'conclusion','rewards'].map(part);
+    return [cover + '\n\n\\page\n\n' + join([`# ${a.title}`, ...main]), ...['quickref','statblocks','npcs','extras'].map(part).filter(has)].join(page) + '\n\n{{pageNumber,auto}}\n';
+  }
+
+  /* The document's input form, filled in, then its rules, then the draft so far. */
+  function briefText(a) {
+    const row = (l, v) => `${l}: ${String(v || '').trim()}`;
+    const started = order(a).filter(id => id === 'quickref' ? a.clues.length || a.contingencies.length : sectionWords(a, id) > 0);
+    return join(['Create a new one-shot using the Danni One-Shot Engine.',
+      [row('CONCEPT', a.premise), row('PARTY LEVEL', levelText(a).replace('level ', '')), row('PARTY SIZE', a.party), row('QUEST TYPE', quest(a)?.name || 'your choice of Mystery / Fetch / Rescue / Escort / Hunt / Defense / Heist')].join('\n'),
+      ['OPTIONAL:', row('TONE', a.tone), row('SETTING', a.setting), row('GIMMICK', a.gimmick), row('MUST INCLUDE', a.hooks), row('AVOID', a.avoid), row('DESIRED RUNTIME', duration(a.runtime)),
+       ...SPECS.filter(([k]) => has(a.specs[k])).map(([k, l]) => row(l.toUpperCase(), a.specs[k])), row('OTHER NOTES', a.notes)].join('\n'),
+      'Anything left blank is yours to decide.',
+      quest(a) ? `For a ${quest(a).name} adventure, emphasize ${quest(a).emphasize.join(', ')}. ${quest(a).rule}` : '',
+      'RULES (skip if you already have the Danni One-Shot Engine document):\n\n' + E.BRIEF_RULES.map((r, i) => `${i + 1}. ${r}`).join('\n'),
+      started.length ? 'WRITTEN SO FAR (keep this, build around it, and fill in what is missing):\n\n' + join(started.map(id => sectionMarkdown(a, id))) : '']);
+  }
+
+  /* ---------------- copy + download ---------------- */
+
+  function copyModal(title, intro, text, extra = '') {
+    modal(`<h2 class="os-h" id="modal-title">${title}</h2><p>${intro}</p><textarea class="pp-input" id="copy-text" readonly rows="12" aria-label="${title}"></textarea>
+      <div class="os-row">${btn('Copy', 'id="copy-go"', 'pp-btn-sm')}${extra}</div>`);
+    const field = $('#copy-text');
+    field.value = text;
+    $('#copy-go').onclick = async () => {
+      try { await navigator.clipboard.writeText(text); toast('Copied'); }
+      catch { field.focus(); field.select(); toast('Selected. Use your copy shortcut.'); }
+    };
+  }
+  const slug = s => (s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'one-shot';
+  function download(name, text, mime) {
+    const url = URL.createObjectURL(new Blob([text], { type: mime })), link = document.createElement('a');
+    link.href = url; link.download = name;
+    document.body.append(link); link.click(); link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+  let modalFrom = null;
+  function modal(html) { modalFrom = document.activeElement; $('#modal-content').innerHTML = html; $('#modal').classList.add('open'); $('#modal-close').focus(); }
+  function closeModal() { $('#modal').classList.remove('open'); if (modalFrom && modalFrom.isConnected) modalFrom.focus(); }
+
+  /* ---------------- library + compare ---------------- */
+
+  function renderLibrary() {
+    const q = $('#library-search').value.toLowerCase().trim(), sort = $('#library-sort').value;
+    const all = state.adventures.map(upgrade);
+    const list = all.filter(a => !q || [a.title, a.subtitle, a.premise, a.setting, a.tone, a.hooks, quest(a)?.name].join(' ').toLowerCase().includes(q));
+    list.sort(sort === 'title' ? (x, y) => x.title.localeCompare(y.title) : sort === 'runtime' ? (x, y) => runtime(x) - runtime(y) : (x, y) => y.updated - x.updated);
+    counts();
+    state.compare = state.compare.filter(id => all.some(a => a.id === id));
+    $('#library-tools').hidden = !all.length;
+    $('#library-grid').innerHTML = list.map(a => `<article class="pp-panel os-card">
+      <h3>${esc(a.title)}</h3><p class="os-meta">${esc(metaLine(a))}</p><p class="os-card-text">${esc(a.premise || 'No concept yet.')}</p>
+      <div class="os-row">${btn('Open', `data-open="${a.id}"`, 'pp-btn-sm')}
+        <label class="pp-check"><input type="checkbox" data-compare="${a.id}" ${state.compare.includes(a.id) ? 'checked' : ''} aria-label="Compare ${esc(a.title)}"> Compare</label><span class="os-sp"></span>
+        <button type="button" class="os-textlink danger" data-delete="${a.id}" aria-label="Delete ${esc(a.title)}">Delete</button></div></article>`).join('')
+      || `<div class="pp-panel os-empty"><h2 class="os-h">${all.length ? 'No drafts match' : 'No adventures yet'}</h2><p>${all.length ? 'Try another search.' : 'Start with a concept and a quest type.'}</p>${all.length ? '' : btn('New adventure', 'data-view="new"', '')}</div>`;
+    $('#compare-button').disabled = state.compare.length !== 2;
+  }
+
+  function renderCompare() {
+    $('#compare-mount').innerHTML = state.compare.map(id => upgrade(state.adventures.find(a => a.id === id))).filter(Boolean).map(a => `<article class="pp-panel os-card">
+      <h3>${esc(a.title)}</h3><p class="os-meta">${esc(metaLine(a))}</p>
+      <dl class="os-dl"><dt>Concept</dt><dd>${esc(a.premise || '—')}</dd><dt>Setting</dt><dd>${esc(a.setting || '—')}</dd><dt>Tone</dt><dd>${esc(a.tone || '—')}</dd>
+      <dt>Scenes</dt><dd>${playable(a).map(s => `${esc(s.title)} <small>${s.mins} min</small>`).join('<br>')}</dd>
+      <dt>Combat</dt><dd>${playable(a).filter(s => s.enc !== undefined).map(s => { const e = a.encounters[s.enc]; return `${esc(s.name)} <small>${esc(e.difficulty)}, ${fmt(e.xp)} of ${fmt(budget(a.minLevel, a.party, e.difficulty))} XP</small>`; }).join('<br>')}</dd>
+      <dt>Final check</dt><dd>${CHECKS.filter(c => passed(a, c)).length} of ${CHECKS.length}</dd></dl>${btn('Open', `data-open="${a.id}"`, 'pp-btn-sm')}</article>`).join('');
+  }
+
+  /* ---------------- the formula page ---------------- */
+
+  function renderFormula() {
+    const list = items => `<ul>${items.map(x => `<li>${x}</li>`).join('')}</ul>`;
+    let n = 0;
+    $('#formula-mount').innerHTML = `
+      <section class="pp-panel"><h2 class="os-h">Every adventure, in this order</h2><ol class="os-spine">${E.SECTIONS.map(s =>
+        `<li><b>${s.scene ? (s.optional ? '' : ROMAN[n++] + '. ') : ''}${s.name}</b><small>${s.words ? `${s.words[0]}–${s.words[1]} words${s.optional ? ', when it’s separate' : ''}` : 'as long as it needs'}</small></li>`).join('')}</ol></section>
+      <section class="pp-panel"><h2 class="os-h">Quest types</h2><dl class="os-dl">${E.QUESTS.map(q => `<dt>${q.name}</dt><dd>${q.emphasize.join(', ')}. <b>${q.rule}</b></dd>`).join('')}</dl></section>
+      <section class="pp-panel"><h2 class="os-h">Combat</h2>${list(E.COMBAT_RULES)}<h3>Budget calculator</h3>
+        <div class="os-fields"><label class="pp-field"><span class="pp-field-label">Party level</span><select id="calc-level">${LEVELS.map(([v, t]) => `<option value="${v}" ${v === 3 ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label class="pp-field"><span class="pp-field-label">Party size</span><select id="calc-party">${PARTY.map(([v, t]) => `<option value="${v}" ${v === 4 ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div><p id="calc-out" aria-live="polite"></p></section>
+      <section class="pp-panel"><h2 class="os-h">Play</h2>${list(E.PLAY_RULES)}</section>`;
+    const draw = () => { $('#calc-out').innerHTML = ['low','moderate','high'].map(d => `${d[0].toUpperCase() + d.slice(1)} <b>${fmt(budget($('#calc-level').value, $('#calc-party').value, d))} XP</b>`).join(' · '); };
+    $('#calc-level').onchange = $('#calc-party').onchange = draw;
+    draw();
+  }
+
+  /* ---------------- views ---------------- */
+
+  /* The new-adventure form fills a draft that isn't in the library yet. */
+  let fresh = blankDraft();
+  function renderNew() { $('#new-fields').innerHTML = setupFields(fresh); }
+
+  function activeView() { return $('.os-view:not([hidden])')?.id.replace('view-', '') || ''; }
+  function showView(name) {
+    if (name === 'library') renderLibrary();
+    if (name === 'compare') renderCompare();
+    if (name === 'new') renderNew();
+    $$('.os-view').forEach(v => { v.hidden = v.id !== `view-${name}`; });
+    const tab = name === 'editor' || name === 'compare' ? 'library' : name;
+    $$('#tabs [data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === tab));
+  }
+  function openDraft(id) { state.current = id; step = 'setup'; renderEditor(); showView('editor'); window.scrollTo(0, 0); }
+
+  /* ---------------- events ---------------- */
+
+  function readValue(t) {
+    if (t.dataset.type === 'number') return Math.max(0, Number(t.value) || 0);
+    return t.value;
+  }
+  function tidyLevels(a, changed) {
+    if (a.minLevel <= a.maxLevel) return false;
+    if (changed === 'minLevel') a.maxLevel = a.minLevel; else a.minLevel = a.maxLevel;
+    return true;
+  }
+
+  function onInput(e) {
+    const t = e.target, inNew = !!t.closest('#view-new'), a = inNew ? fresh : current();
+    if (t.dataset.check && a) { a.checks[t.dataset.check] = t.checked; touch(a); refreshAround(a); t.closest('li').classList.toggle('ok', t.checked); return; }
+    if (!t.dataset.p || !a) return;
+    const value = readValue(t);
+    if (getPath(a, t.dataset.p) === value) return;     /* selects fire input and change */
+    setPath(a, t.dataset.p, value);
+    if (/Level$/.test(t.dataset.p) && tidyLevels(a, t.dataset.p)) ['minLevel','maxLevel'].forEach(k => { t.closest('.os-fields').querySelector(`[data-p="${k}"]`).value = a[k]; });
+    if (inNew) return;
+    touch(a);
+    refreshAround(a);
+    const m = t.dataset.p.match(/^encounters\.(\d+)\.(xp|difficulty)$/);
+    if (m) $('#budget-line').innerHTML = budgetLine(a, Number(m[1]));
+  }
+
+  const ACTIONS = {
+    'brief': a => copyModal('Copy the brief', 'Paste this into Claude. It has your form, the Engine’s rules and everything written so far.', briefText(a)),
+    'homebrewery': a => {
+      copyModal('Homebrewery', 'Paste this into a new V3 brew, then adjust the page breaks and add your art, credits and legal page.', brewMarkdown(a),
+        `<a class="pp-btn pp-btn-quiet pp-btn-sm" href="https://homebrewery.naturalcrit.com/new" target="_blank" rel="noopener">Open Homebrewery</a>`);
+    },
+    'export-md': a => { download(`${slug(a.title)}.md`, moduleMarkdown(a), 'text/markdown'); toast('Markdown downloaded'); },
+    'export-json': a => { download(`${slug(a.title)}.json`, JSON.stringify(a, null, 2), 'application/json'); toast('Backup downloaded'); },
+    'duplicate': a => {
+      const copy = { ...JSON.parse(JSON.stringify(a)), id: uid(), title: `${a.title} (copy)`, created: Date.now(), updated: Date.now() };
+      state.adventures.unshift(copy); state.current = copy.id; persist(); renderEditor(); toast('Duplicated. You’re in the copy now.');
+    },
+    'reveal-on': a => { setPath(a, 'scenes.reveal.on', true); touch(a); openStep('reveal'); },
+    'reveal-off': a => { setPath(a, 'scenes.reveal.on', false); touch(a); openStep('climax'); },
+    'add-combat': a => { const e = newEncounter(); a.encounters.push(e); touch(a); openStep(`extra:${e.id}`); },
+    'using': a => {
+      setPath(a, 'scenes.using.body', `This adventure is written for a party of ${a.party} ${levelText(a)} characters and takes about ${duration(runtime(a))} to run. It works as a one-shot or as a side quest in an existing campaign. Read the whole adventure before running it.\n\nThe main text is divided into numbered scenes, each covering a location, encounter or important plot point. Text meant to be read aloud is set apart from the rest. The DM Quick Reference after the rewards gathers the flow, clues, DCs and contingencies in one place.\n\nAll stat blocks are in Appendix A. More about the important NPCs is in Appendix B.`);
+      touch(a); renderEditor();
+    }
+  };
+
+  function onClick(e) {
+    const t = e.target.closest('button, [data-view]');
+    if (!t) return;
+    const d = t.dataset;
+    if (d.view) { showView(d.view); return; }
+    if (d.quest) {
+      const inNew = !!t.closest('#view-new'), a = inNew ? fresh : current();
+      a.questType = a.questType === d.quest ? '' : d.quest;
+      const box = t.closest('[data-questbox]');
+      box.innerHTML = questPicker(a);
+      box.querySelector(`[data-quest="${d.quest}"]`).focus();
+      if (!inNew) { touch(a); refreshAround(a); }
+      return;
+    }
+    if (d.open) { openDraft(d.open); return; }
+    if (d.delete) {
+      const a = state.adventures.find(x => x.id === d.delete);
+      if (a && confirm(`Delete “${a.title}”? It will be removed from every device.`)) {
+        state.adventures = state.adventures.filter(x => x !== a);
+        if (state.current === a.id) state.current = null;
+        persist(); renderLibrary();
+      }
+      return;
+    }
+    const a = current();
+    if (!a) return;
+    if (d.step) { openStep(d.step); return; }
+    if (d.add) {
+      a[d.add].push({ id: uid(), name: '', ...(d.add === 'statblocks' ? { kind: 'original' } : {}) });
+      touch(a); renderEditor();
+      $(`#sheet [data-p="${d.add}.${a[d.add].length - 1}.name"]`)?.focus();
+      return;
+    }
+    if (d.del) {
+      const item = a[d.del].find(x => x.id === d.id);
+      const filled = item && Object.entries(item).some(([k, v]) => !['id','kind','difficulty'].includes(k) && typeof v === 'string' && has(v)) || d.del === 'encounters' && Object.values(scene(a, `extra:${d.id}`)).some(has);
+      if (filled && !confirm(`Remove ${item.name ? `“${item.name}”` : 'this'} and everything written in it?`)) return;
+      a[d.del] = a[d.del].filter(x => x.id !== d.id);
+      if (d.del === 'encounters') delete a.scenes[`extra:${d.id}`];
+      touch(a); renderEditor();
+      return;
+    }
+    if (ACTIONS[d.action]) ACTIONS[d.action](a);
+  }
+
+  function init() {
+    const room = $('#studio');
+    room.addEventListener('click', onClick);
+    room.addEventListener('input', onInput);
+    room.addEventListener('change', onInput);
+    $('#starter-form').addEventListener('submit', e => {
+      e.preventDefault();
+      if (!has(fresh.premise)) { toast('Add a concept first'); $('#new-fields [data-p="premise"]').focus(); return; }
+      if (!fresh.questType) { toast('Pick a quest type first'); $('#new-fields [data-quest]').focus(); return; }
+      fresh.created = fresh.updated = Date.now();
+      state.adventures.unshift(fresh);
+      const id = fresh.id;
+      fresh = blankDraft();
+      persist(); openDraft(id);
+    });
+    $('#library-search').addEventListener('input', renderLibrary);
+    $('#library-sort').addEventListener('change', renderLibrary);
+    $('#library-grid').addEventListener('change', e => {
+      const id = e.target.dataset.compare;
+      if (!id) return;
+      if (!e.target.checked) state.compare = state.compare.filter(x => x !== id);
+      else if (state.compare.length < 2) state.compare.push(id);
+      else { e.target.checked = false; toast('Two at a time'); }
+      $('#compare-button').disabled = state.compare.length !== 2;
+    });
+    $('#modal-close').addEventListener('click', closeModal);
+    $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal').classList.contains('open')) closeModal(); });
+    renderFormula();
+    counts();
+    if (current()) { renderEditor(); showView('editor'); } else showView(state.adventures.length ? 'library' : 'new');
   }
   init();
 
   /* ---- Firestore sync (studio-sync.js) ----
      Drafts open from this browser's copy straight away; once Firestore
      answers, the merged library replaces it and the open view redraws. */
-  function activeView(){const v=document.querySelector('.view.active');return v?v.id.replace('view-',''):''}
-  function redraw(prevUpdated){const view=activeView(),a=current();$('#library-count').textContent=state.adventures.length;if(view==='editor'){if(!a){state.current=null;showView('home')}else if(a.updated!==prevUpdated)renderEditor()}else if(view==='library')renderLibrary()}
-  if(window.StudioSync)StudioSync.start({
-    newId:uid,
-    getLocal:()=>state.adventures,
-    apply:(list,copies)=>{const before=current(),prev=before&&before.updated;state.adventures=list;state.compare=(state.compare||[]).filter(id=>list.some(a=>a.id===id));if(state.current&&!list.some(a=>a.id===state.current))state.current=null;localStorage.setItem(STORE,JSON.stringify(state));redraw(prev);if(copies)toast(`${copies} draft${copies>1?'s':''} changed on two devices — both versions kept`)},
-    addCopy:copy=>{const before=current(),prev=before&&before.updated;state.adventures.unshift(copy);localStorage.setItem(STORE,JSON.stringify(state));redraw(prev);toast(`“${copy.title}” kept — it was changed on another device`)}
+  function redraw(prevUpdated) {
+    const view = activeView(), a = current();
+    counts();
+    if (view === 'editor') {
+      if (!a) { state.current = null; showView('library'); }
+      else if (a.updated !== prevUpdated) renderEditor();
+    } else if (view === 'library') renderLibrary();
+  }
+  if (window.StudioSync) StudioSync.start({
+    newId: uid,
+    getLocal: () => state.adventures,
+    apply: (list, copies) => {
+      const prev = current()?.updated;
+      state.adventures = list;
+      state.compare = state.compare.filter(id => list.some(a => a.id === id));
+      if (state.current && !list.some(a => a.id === state.current)) state.current = null;
+      try { localStorage.setItem(STORE, JSON.stringify(state)); } catch {}
+      redraw(prev);
+      if (copies) toast(`${copies} draft${copies > 1 ? 's' : ''} changed on two devices. Both versions were kept.`);
+    },
+    addCopy: copy => {
+      const prev = current()?.updated;
+      state.adventures.unshift(copy);
+      try { localStorage.setItem(STORE, JSON.stringify(state)); } catch {}
+      redraw(prev);
+      toast(`“${copy.title}” was kept. It was changed on another device.`);
+    }
   });
 })();
