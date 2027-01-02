@@ -60,6 +60,8 @@
 .os-optional{ border-top: 1px dashed var(--line-gold); padding-top: 14px; margin: 4px 0 0 !important; font-size: .9rem; color: var(--ink-soft); }
 .os-more summary{ cursor: pointer; color: var(--burgundy); font-size: .92rem; margin-bottom: 14px; }
 
+.os-spells{ display: grid; grid-template-columns: 110px minmax(0,1fr); gap: 10px 16px; margin: 0 0 16px; }
+
 /* --- the draft --- */
 .os-draft-head{ margin-bottom: 20px; }
 .os-draft-head .os-row{ margin: 14px 0 0; }
@@ -159,6 +161,8 @@
 @media (max-width: 640px){
   .os-fields, .os-fields.os-two{ grid-template-columns: minmax(0,1fr); }
   .os-fields .span2{ grid-column: auto; }
+  .os-spells{ grid-template-columns: 84px minmax(0,1fr); gap: 10px; }
+  .os-spells .pp-field{ justify-content: flex-end; }
   .os-needs{ columns: 1; }
   .os-wrap .pp-panel{ padding: 24px 20px; }
   .os-wrap .os-outline{ padding: 16px; }
