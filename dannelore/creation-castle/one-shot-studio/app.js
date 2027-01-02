@@ -57,7 +57,7 @@
       questType: '', tone: '', setting: '', gimmick: '', hooks: '', avoid: '', notes: '', specs: {}, runtime: 210,
       created: Date.now(), updated: Date.now(), scenes: {},
       encounters: [newEncounter('', 'moderate'), newEncounter('', 'high')],
-      npcs: [], clues: [], contingencies: [], statblocks: [], extras: [], rewards: {}, checks: {}
+      npcs: [], clues: [], contingencies: [], statblocks: [], scaling: [], scalingNotes: '', extras: [], rewards: {}, checks: {}
     };
   }
 
@@ -136,6 +136,32 @@
     return spells && at >= 0 ? join([text.slice(0, at).trim(), spells, text.slice(at)]) : join([text, spells]);
   }
 
+  /* ---------------- encounter scaling ---------------- */
+
+  /* The parties the table covers: one size either side of the draft's own, or
+     3 to 5 when that includes it. A wide level range shows only its two ends. */
+  const scaleSizes = a => { const p = Number(a.party) || 4; return p >= 3 && p <= 5 ? [3, 4, 5] : [p - 1, p, p + 1].filter(n => n > 0); };
+  function scaleLevels(a) {
+    const lo = Number(a.minLevel), hi = Number(a.maxLevel);
+    return hi - lo > 3 ? [lo, hi] : Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+  }
+  const scaleParties = a => scaleSizes(a).flatMap(size => scaleLevels(a).map(level => ({ size, level, key: `p${size}l${level}` })));
+  const scaleRows = a => a.scaling.filter(r => has(r.name) || Object.values(r.cells || {}).some(has));
+  const scaleDone = a => scaleRows(a).length > 0 && scaleRows(a).every(r => has(r.name) && scaleParties(a).every(p => has(r.cells?.[p.key])));
+
+  function scalingMarkdown(a) {
+    const rows = scaleRows(a), levels = scaleLevels(a), many = levels.length > 1, sizes = scaleSizes(a);
+    if (!rows.length) return has(a.scalingNotes) ? join([`# ${section('scaling').name}`, a.scalingNotes]) : '';
+    const cell = s => String(s ?? '').trim().replace(/\s*\n\s*/g, ' ').replace(/\|/g, '\\|') || '—';
+    const line = cells => `| ${cells.join(' | ')} |`;
+    const head = ['Party Size', ...(many ? ['Average Level'] : []), ...rows.map(r => cell(r.name))];
+    return join([`# ${section('scaling').name}`,
+      `${a.title} is designed for a party of ${sizes[0]} to ${sizes[sizes.length - 1]} ${levelText(a)} characters. Use the following table to adjust each combat encounter based on the party’s size${many ? ' and average character level' : ''}.`,
+      [line(head), line(head.map(() => ':---:')), ...scaleParties(a).map(p => line([p.size, ...(many ? [p.level] : []), ...rows.map(r => cell(r.cells?.[p.key]))]))].join('\n'),
+      a.scalingNotes,
+      'These adjustments are intended as guidelines. The DM may further adjust the encounters based on party composition, available resources, and player experience.']);
+  }
+
   /* ---------------- what the draft adds up to ---------------- */
 
   const scene = (a, id) => a.scenes[id] || {};
@@ -157,6 +183,51 @@
       const mins = s.enc > 1 ? (a.encounters[s.enc].mins ?? E.MINUTES.extra) : (scene(a, s.id).mins ?? E.MINUTES[s.id]);
       return { ...s, base, name, number: ROMAN[i], title: `${ROMAN[i]}. ${name}`, mins: Number(mins) || 0 };
     });
+  }
+
+  /* Which fight each stat block is printed beside. Unless one was chosen, it's
+     the first fight that names the creature. Longer names are matched first, so
+     "Alpha Wolf" isn't taken for "Wolf". Returns Map(stat block -> encounter ids);
+     the first id prints the block, later ones point back to it. */
+  function nameRegex(name) {
+    const parts = String(name || '').replace(/\([^)]*\)/g, ' ').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return null;
+    const forms = w => {
+      const x = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (/(f|fe)$/i.test(w)) return `(?:${x}s?|${x.replace(/fe?$/i, '')}ves)`;
+      if (/[^aeiou]y$/i.test(w)) return `(?:${x}|${x.slice(0, -1)}ies)`;
+      if (/man$/i.test(w)) return `(?:${x}|${x.slice(0, -2)}en)`;
+      return `${x}(?:s|es)?`;
+    };
+    return new RegExp(`(?<![\\p{L}\\p{N}])${parts.map(forms).join('\\s+')}(?![\\p{L}\\p{N}])`, 'giu');
+  }
+  function statPlaces(a) {
+    const places = new Map(a.statblocks.map(b => [b, []]));
+    const byLength = a.statblocks.filter(b => has(b.name)).sort((x, y) => y.name.length - x.name.length);
+    playable(a).filter(s => s.enc !== undefined).forEach(s => {
+      const e = a.encounters[s.enc];
+      let text = [e.monsters, e.mechanic].filter(has).join('\n');
+      byLength.forEach(b => {
+        const re = nameRegex(b.name), left = re ? text.replace(re, ' | ') : text;
+        if (left !== text) places.get(b).push(e.id);
+        text = left;
+      });
+    });
+    a.statblocks.forEach(b => {
+      if (b.beside === 'none') places.set(b, []);
+      else if (a.encounters.some(e => e.id === b.beside)) places.set(b, [b.beside, ...places.get(b).filter(id => id !== b.beside)]);
+    });
+    return places;
+  }
+  /* The stat blocks one fight prints, and the ones it only points to. */
+  function statsFor(a, i) {
+    const id = a.encounters[i].id, out = { here: [], elsewhere: [] };
+    statPlaces(a).forEach((ids, b) => {
+      if (!has(statText(b)) || !ids.includes(id)) return;
+      if (ids[0] === id) out.here.push(b);
+      else out.elsewhere.push({ b, scene: playable(a).find(s => s.enc !== undefined && a.encounters[s.enc].id === ids[0]) });
+    });
+    return out;
   }
 
   function runtime(a) {
@@ -217,6 +288,7 @@
     { id: 'clues', text: 'Every essential clue has a second way to find it', test: a => a.clues.length > 0 && a.clues.every(c => has(c.where) && has(c.alt)), go: 'quickref' },
     { id: 'detours', text: 'Player-choice contingencies included', test: a => a.contingencies.some(c => has(c.name) && has(c.text)), go: 'quickref' },
     { id: 'npcs', text: 'Major NPCs written up', test: a => a.npcs.some(n => has(n.name) && has(n.motivation)), go: 'npcs' },
+    { id: 'scaling', text: 'Encounter Scaling table filled in for every party', test: scaleDone, go: 'scaling' },
     { id: 'max', text: 'Runtime is six hours or less', test: a => runtime(a) <= 360, go: 'setup' },
     { id: 'why', text: 'Anything over four hours is explained', test: a => runtime(a) <= 240 || has(a.runtimeWhy), go: 'check' },
     { id: 'original', text: 'NPCs and locations are original' },
@@ -285,7 +357,10 @@
     clues: { one: 'clue', fields: a => p => `<div class="os-fields">${input(a, p + 'name', 'Clue')}${area(a, p + 'where', 'Where or how it’s found', '', 2)}${area(a, p + 'alt', 'Another way to find it', '', 2)}</div>` },
     contingencies: { one: 'contingency', fields: a => p => `<div class="os-fields">${input(a, p + 'name', 'If the party…', 'refuses the job')}${area(a, p + 'text', 'How to handle it', '', 2, 'span2')}</div>` },
     statblocks: { one: 'stat block', fields: a => p => `<div class="os-fields">${input(a, p + 'name', 'Creature')}${select(a, p + 'kind', 'Kind', [['original','Original'],['modified','Modified'],['reskinned','Reskinned'],['official','Official']])}
+      ${select(a, p + 'beside', 'Printed beside', [['', 'The first fight that names it'], ...playable(a).filter(s => s.enc !== undefined).map(s => [a.encounters[s.enc].id, esc(s.title)]), ['none', 'Appendix A only']])}
       ${area(a, p + 'text', 'Stat block', 'AC, HP, speed, abilities, traits, actions, behavior. Markdown works.', 9, 'wide')}</div>${spellFields(a, p + 'spells.')}` },
+    scaling: { one: 'change', fields: a => p => `<div class="os-fields">${input(a, p + 'name', 'What changes', 'Goblins in the ambush, or the boss’s HP', 'wide')}</div>
+      <div class="os-cells">${scaleParties(a).map(x => input(a, `${p}cells.${x.key}`, `${x.size} at level ${x.level}`)).join('')}</div>` },
     extras: { one: 'entry', fields: a => p => `<div class="os-fields">${input(a, p + 'name', 'Name', 'Item, puzzle, handout, table…', 'wide')}${area(a, p + 'text', 'Details', '', 5, 'wide')}</div>` }
   };
   /* Spellcasting, folded away until a creature needs it. */
@@ -297,7 +372,7 @@
         ${input(a, p + 'level', 'Caster level, if it has one', '5')}${input(a, p + 'cantrips', 'Cantrips', 'light, sacred flame', 'span2')}</div>
       <div class="os-spells">${SPELL_LEVELS.map((name, i) => `${input(a, `${p}slots${i + 1}`, `${name} slots`)}${input(a, `${p}level${i + 1}`, `${name}-level spells`)}`).join('')}</div>
       <div class="os-fields">${area(a, p + 'innate', 'Without slots', 'One per line, like: 1/day each: fly, invisibility', 2, 'wide')}</div>
-      <p class="os-tip">Spells of your own go in Appendix C with their full text. <a href="${RULES_PDF}#page=100" target="_blank" rel="noopener">SRD spellcasting rules</a></p></details>`;
+      <p class="os-tip">Spells of your own go in Appendix D with their full text. <a href="${RULES_PDF}#page=100" target="_blank" rel="noopener">SRD spellcasting rules</a></p></details>`;
   }
   const sameName = (x, y) => has(x) && String(x).trim().toLowerCase() === String(y || '').trim().toLowerCase();
   const statLink = (a, id) => {
@@ -317,13 +392,13 @@
   function outline(a) {
     return [{ id: 'setup', title: 'Adventure details' }, { id: 'using', title: 'Using This Adventure' }, { id: 'history', title: 'History' },
       ...playable(a).map(s => ({ id: s.id, title: s.title })),
-      ...['conclusion','rewards','quickref','statblocks','npcs','extras'].map(id => ({ id, title: section(id).name })),
+      ...['conclusion','rewards','quickref','statblocks','npcs','scaling','extras'].map(id => ({ id, title: section(id).name })),
       { id: 'check', title: 'Final check' }];
   }
   function outlineNote(a, id) {
     if (id === 'setup') return '';
     if (id === 'check') return `${CHECKS.filter(c => passed(a, c)).length}/${CHECKS.length}`;
-    if (['statblocks','npcs','extras'].includes(id)) return a[id].length || '';
+    if (['statblocks','npcs','scaling','extras'].includes(id)) return a[id].length || '';
     const n = sectionWords(a, id);
     return n ? fmt(n) : '';
   }
@@ -365,6 +440,8 @@
     $('#draft-meta').textContent = metaLine(a);
     const w = $('#sheet-words');
     if (w) w.innerHTML = wordLine(a, step);
+    const b = $('#beside-line');
+    if (b) b.textContent = besideLine(a, Number(b.dataset.enc));
   }
   function openStep(id) {
     step = id;
@@ -380,6 +457,13 @@
     const t = target(a, id);
     if (!t) return '';
     return `${fmt(sectionWords(a, id))} words <span>aim for ${fmt(t[0])}–${fmt(t[1])}</span>`;
+  }
+
+  /* Which stat blocks will print with this fight. */
+  function besideLine(a, i) {
+    const { here, elsewhere } = statsFor(a, i), names = list => list.map(b => b.name.trim() || 'Unnamed creature').join(', ');
+    if (!here.length && !elsewhere.length) return 'No stat blocks print here yet. Name a creature under Enemies the same way it’s named in Appendix A.';
+    return [here.length ? `Stat blocks printed here: ${names(here)}.` : '', elsewhere.length ? `Already printed in an earlier or chosen fight: ${names(elsewhere.map(x => x.b))}.` : ''].filter(Boolean).join(' ');
   }
 
   function sheetHTML(a) {
@@ -409,6 +493,7 @@
       return `<div class="os-fields">${input(a, q + 'name', 'Scene name', 'Name it for what happens here', 'span2')}${mins}
         ${readAloud}${area(a, p + 'body', 'Setup', 'What leads into the fight', 4, 'wide')}</div>
         <div class="os-fields os-two">${encounterFields(s.enc).map(f => area(a, q + f.k, f.label, f.hint, 3)).join('')}</div>
+        <p class="os-tip" id="beside-line" data-enc="${s.enc}">${esc(besideLine(a, s.enc))}</p>
         ${balanceHTML(a, s.enc)}
         ${extraEnc ? `<button type="button" class="os-textlink danger" data-del="encounters" data-id="${e.id}">Remove this combat</button>` : ''}`;
     }
@@ -425,6 +510,7 @@
       case 'rewards': return `<div class="os-fields os-two">${area(a, 'rewards.cash', 'Gold and treasure')}${area(a, 'rewards.items', 'Items and consumables')}
         ${area(a, 'rewards.social', 'Favors, titles and connections')}${area(a, 'rewards.xp', 'XP, if you’re using it')}</div>`;
       case 'quickref': return quickrefHTML(a);
+      case 'scaling': return `${listEditor(a, step)}<div class="os-fields">${area(a, 'scalingNotes', 'Advice for the DM', 'When to allow a short rest, what to leave out for a small party', 3, 'wide')}</div>`;
       case 'statblocks': case 'npcs': case 'extras': return listEditor(a, step);
       default: return `<div class="os-fields">${area(a, p + 'body', section(step).name, '', 14, 'wide')}</div>
         ${step === 'using' && !has(scene(a, 'using').body) ? btn('Write a starting version', 'data-action="using"') : ''}`;
@@ -482,19 +568,56 @@
   const PLAIN = {
     readAloud: s => quote(s),
     knows: (name, items) => `### What ${name} Knows\n\n${items.map((x, i) => `${i + 1}. ${x}`).join('\n')}`,
-    statblock: b => join([`## ${b.name || 'Unnamed creature'}`, b.kind ? `*${b.kind[0].toUpperCase() + b.kind.slice(1)}*` : '', statText(b)])
+    note: s => `**DM Note:** ${s}`,
+    statblock: (b, level = '##') => join([`${level} ${b.name || 'Unnamed creature'}`, b.kind ? `*${b.kind[0].toUpperCase() + b.kind.slice(1)}*` : '', statText(b)])
   };
+  /* The whole module prints stat blocks beside the fights as well. Word counts
+     and the brief use PLAIN, so nothing there is counted or sent twice. */
+  const MODULE = { ...PLAIN, inline: true };
   const BREW = {
+    inline: true,
+    note: s => `{{descriptive\n##### DM Note\n${s}\n}}`,
     readAloud: s => `{{purple,#book,text-align:center,background:#aa88aa55,padding:5px,\n{{font-family:ScalySansRemake ${s.trim()} }}\n}}`,
     knows: (name, items) => `{{descriptive\n##### What ${name} Knows\n${items.map(x => `* ${x}`).join('\n')}\n}}`,
     statblock: b => `{{monster,frame\n## ${b.name || 'Unnamed creature'}\n${statText(b)}\n}}`
   };
 
+  /* "3 goblins" on one line and "1 hobgoblin" on the next -> "The party faces
+     three goblins and one hobgoblin." A sentence already written is left alone. */
+  const NUMBERS = ['zero','one','two','three','four','five','six','seven','eight','nine','ten'];
+  const sentence = s => { s = String(s || '').trim(); return !s || /(?:[.!?…][)"”’*]*|[:|}])$/.test(s) ? s : s + '.'; };
+  const listed = items => items.length > 2 ? `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}` : items.join(' and ');
+  function facesLine(text) {
+    if (!has(text)) return '';
+    if (/roll initiative|party faces/i.test(text)) return sentence(text);
+    let items = lines(text).map(x => x.replace(/[,;]$/, ''));
+    /* "12 cultists, 1 priestess" on one line is a list too */
+    if (items.length === 1 && /^\d/.test(items[0]) && items[0].split(/,\s+/).every(x => /^\d/.test(x))) items = items[0].split(/,\s+/);
+    const say = (items.some(x => /[.!?]$/.test(x)) ? items.map(sentence).join(' ') : listed(items))
+      .replace(/(?<!\b(?:CR|DC|AC|HP|levels?|Challenge)\s)(?<![\d/.,+–-])\b(\d+)(?:\s?[x×])?(?= +(?!(?:HP|XP|AC|hit|ft|feet|gp|to|of|or)\b)[A-Za-z])/gi, (m, n) => NUMBERS[n] || m)
+      .replace(/^(?:An?|The|One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten)\b/, w => w.toLowerCase());
+    return `**Roll initiative.** The party faces ${sentence(say)}`;
+  }
+
+  /* A fight, told the way the published one-shots tell it. */
+  function fightMarkdown(a, s, f) {
+    const e = a.encounters[s.enc], text = (...keys) => keys.map(k => sentence(e[k]));
+    if (!encounterStarted(e, s.enc)) return '';
+    const stats = f.inline ? statsFor(a, s.enc) : { here: [], elsewhere: [] };
+    return join([`### Combat Encounter: ${s.name}`, ...text('objective', 'trigger', 'terrain', 'advantages', 'tactics'), facesLine(e.monsters),
+      scaleRows(a).length ? f.note('Refer to Appendix C for recommended adjustments to this encounter.') : '',
+      [...new Set(stats.elsewhere.map(x => x.scene.number))].map(n => {
+        const names = stats.elsewhere.filter(x => x.scene.number === n).map(x => x.b.name.trim());
+        return `The stat block${names.length > 1 ? 's' : ''} for ${listed(names)} can be found in Section ${n} and in Appendix A.`;
+      }).join(' '),
+      ...stats.here.map(b => f.statblock(b, '####')),
+      ...text('mechanic', 'alternates', 'outcome', 'forward')]);
+  }
+
   function sectionMarkdown(a, id, f = PLAIN) {
     const s = playable(a).find(x => x.id === id), d = scene(a, id);
     if (s && s.enc !== undefined) {
-      const e = a.encounters[s.enc], rows = encounterFields(s.enc).filter(x => has(e[x.k])).map(x => `**${x.mark}:** ${e[x.k].trim()}`);
-      return join([`# ${s.title}`, has(d.readAloud) ? f.readAloud(d.readAloud) : '', d.body, rows.length ? `### Combat: ${s.name}` : '', ...rows]);
+      return join([`# ${s.title}`, has(d.readAloud) ? f.readAloud(d.readAloud) : '', d.body, fightMarkdown(a, s, f)]);
     }
     if (id === 'call') {
       const items = [...lines(d.free), ...lines(d.asked).map(x => `If asked: ${x}`), ...lines(d.check), ...lines(d.beliefs).map(x => `Believes, wrongly: ${x}`)];
@@ -506,11 +629,12 @@
       return join(['## Experience & Rewards', ...[['Treasure', r.cash], ['Items', r.items], ['Favors and connections', r.social], ['XP', r.xp]].filter(x => has(x[1])).map(([l, t]) => `**${l}:** ${t.trim()}`)]);
     }
     if (id === 'quickref') return quickrefMarkdown(a);
-    if (id === 'statblocks') return a.statblocks.length ? join(['# Appendix A: Stat Blocks', ...a.statblocks.map(f.statblock)]) : '';
+    if (id === 'statblocks') return a.statblocks.length ? join(['# Appendix A: Stat Blocks', ...a.statblocks.map(b => f.statblock(b))]) : '';
     if (id === 'npcs') return a.npcs.length ? join(['# Appendix B: Important NPCs', ...a.npcs.map(n => join([`### ${n.name || 'Unnamed NPC'}`,
       ...[['Role', n.role], ['First impression', n.impression], ['Personality', n.personality], ['Motivation', n.motivation], ['Relationship to the quest', n.relationship], ['Secret', n.secret], ['Essential information', n.info]]
         .filter(x => has(x[1])).map(([l, t]) => `**${l}:** ${t.trim()}`)]))]) : '';
-    if (id === 'extras') return a.extras.length ? join(['# Appendix C: Optional Material', ...a.extras.map(x => join([`### ${x.name || 'Untitled'}`, x.text]))]) : '';
+    if (id === 'scaling') return scalingMarkdown(a);
+    if (id === 'extras') return a.extras.length ? join([`# ${section('extras').name}`, ...a.extras.map(x => join([`### ${x.name || 'Untitled'}`, x.text]))]) : '';
     if (id === 'using' || id === 'history') return join([`## ${section(id).name}`, d.body]);
     return join([`# ${section(id).name}`, d.body]);
   }
@@ -531,22 +655,24 @@
   }
 
   const levelText = a => a.minLevel === a.maxLevel ? `level ${a.minLevel}` : `level ${a.minLevel}–${a.maxLevel}`;
-  const order = a => ['using','history', ...playable(a).map(s => s.id), 'conclusion','rewards','quickref','statblocks','npcs','extras'];
+  const order = a => ['using','history', ...playable(a).map(s => s.id), 'conclusion','rewards','quickref','statblocks','npcs','scaling','extras'];
+  /* With a scaling table, the adventure suits every party the table covers. */
+  const partyText = a => { const s = scaleSizes(a); return scaleRows(a).length ? `${s[0]}–${s[s.length - 1]}` : a.party; };
 
   function moduleMarkdown(a) {
     return join([`# ${a.title}`, has(a.subtitle) ? `*${a.subtitle.trim()}*` : '',
-      [`**Recommended Party:** ${a.party} ${levelText(a)} characters`, `**Quest Type:** ${quest(a)?.name || '—'}`,
+      [`**Recommended Party:** ${partyText(a)} ${levelText(a)} characters`, `**Quest Type:** ${quest(a)?.name || '—'}`,
        `**Estimated Runtime:** ${duration(runtime(a))}${has(a.runtimeWhy) ? ` (${a.runtimeWhy.trim()})` : ''}`, `**Tone:** ${a.tone || '—'}`].join('  \n'),
-      ...order(a).map(id => sectionMarkdown(a, id))]) + '\n';
+      ...order(a).map(id => sectionMarkdown(a, id, MODULE))]) + '\n';
   }
 
   /* Laid out like The Quackening: cover, then ## headings in two columns. */
   function brewMarkdown(a) {
     const part = id => sectionMarkdown(a, id, BREW).replace(/^# /gm, '## ');
-    const cover = `{{frontCover}}\n\n{{logo ![](/assets/naturalCritLogoWhite.svg)}}\n\n# ${a.title.toUpperCase()}\n___\n\n{{banner HOMEBREW}}\n\n{{footnote\n${a.subtitle || a.premise}\n:\n*For a party of ${a.party} ${levelText(a)} characters.*\n}}`;
+    const cover = `{{frontCover}}\n\n{{logo ![](/assets/naturalCritLogoWhite.svg)}}\n\n# ${a.title.toUpperCase()}\n___\n\n{{banner HOMEBREW}}\n\n{{footnote\n${a.subtitle || a.premise}\n:\n*Perfect for a party of ${partyText(a)} ${levelText(a)} characters.*\n}}`;
     const page = '\n\n{{pageNumber,auto}}\n\n\\page\n\n';
     const main = ['using','history', ...playable(a).map(s => s.id), 'conclusion','rewards'].map(part);
-    return [cover + '\n\n\\page\n\n' + join([`# ${a.title}`, ...main]), ...['quickref','statblocks','npcs','extras'].map(part).filter(has)].join(page) + '\n\n{{pageNumber,auto}}\n';
+    return [cover + '\n\n\\page\n\n' + join([`# ${a.title}`, ...main]), ...['quickref','statblocks','npcs','scaling','extras'].map(part).filter(has)].join(page) + '\n\n{{pageNumber,auto}}\n';
   }
 
   /* The document's input form, filled in, then its rules, then the draft so far. */
@@ -559,6 +685,7 @@
        ...SPECS.filter(([k]) => has(a.specs[k])).map(([k, l]) => row(l.toUpperCase(), a.specs[k])), row('OTHER NOTES', a.notes)].join('\n'),
       'Anything left blank is yours to decide.',
       quest(a) ? `For a ${quest(a).name} adventure, emphasize ${quest(a).emphasize.join(', ')}. ${quest(a).rule}` : '',
+      'HOUSE FORMAT (how my finished one-shots are laid out; follow this even where the Engine document says otherwise):\n\n' + E.HOUSE_RULES.map(r => `- ${r}`).join('\n'),
       'RULES (skip if you already have the Danni One-Shot Engine document):\n\n' + E.BRIEF_RULES.map((r, i) => `${i + 1}. ${r}`).join('\n'),
       started.length ? 'WRITTEN SO FAR (keep this, build around it, and fill in what is missing):\n\n' + join(started.map(id => sectionMarkdown(a, id))) : '']);
   }
@@ -708,7 +835,7 @@
     'reveal-off': a => { setPath(a, 'scenes.reveal.on', false); touch(a); openStep('climax'); },
     'add-combat': a => { const e = newEncounter(); a.encounters.push(e); touch(a); openStep(`extra:${e.id}`); },
     'using': a => {
-      setPath(a, 'scenes.using.body', `This adventure is written for a party of ${a.party} ${levelText(a)} characters and takes about ${duration(runtime(a))} to run. It works as a one-shot or as a side quest in an existing campaign. Read the whole adventure before running it.\n\nThe main text is divided into numbered scenes, each covering a location, encounter or important plot point. Text meant to be read aloud is set apart from the rest. The DM Quick Reference after the rewards gathers the flow, clues, DCs and contingencies in one place.\n\nAll stat blocks are in Appendix A. More about the important NPCs is in Appendix B.`);
+      setPath(a, 'scenes.using.body', `This adventure is written for a party of ${a.party} ${levelText(a)} characters and takes about ${duration(runtime(a))} to run. It works as a one-shot or as a side quest in an existing campaign. Read the whole adventure before running it.\n\nThe main text is divided into numbered scenes, each covering a location, encounter or important plot point. Text meant to be read aloud is set apart from the rest. The DM Quick Reference after the rewards gathers the flow, clues, DCs and contingencies in one place.\n\nStat blocks are printed beside their encounters and gathered in Appendix A. More about the important NPCs is in Appendix B, and guidelines for scaling the fights are in Appendix C.`);
       touch(a); renderEditor();
     }
   };
@@ -748,7 +875,7 @@
     }
     if (d.del) {
       const item = a[d.del].find(x => x.id === d.id);
-      const filled = item && Object.entries(item).some(([k, v]) => !['id','kind','difficulty'].includes(k) && typeof v === 'string' && has(v)) || hasSpells(item?.spells) || d.del === 'encounters' && Object.values(scene(a, `extra:${d.id}`)).some(has);
+      const filled = item && Object.entries(item).some(([k, v]) => !['id','kind','beside','difficulty'].includes(k) && typeof v === 'string' && has(v)) || hasSpells(item?.spells) || Object.values(item?.cells || {}).some(has) || d.del === 'encounters' && Object.values(scene(a, `extra:${d.id}`)).some(has);
       if (filled && !confirm(`Remove ${item.name ? `“${item.name}”` : 'this'} and everything written in it?`)) return;
       a[d.del] = a[d.del].filter(x => x.id !== d.id);
       if (d.del === 'encounters') delete a.scenes[`extra:${d.id}`];

@@ -6,6 +6,9 @@
    (Google Drive, folder "One Shot Gen"). When that document changes, this is
    the file to change; app.js only draws what it finds here.
 
+   Where her seven published one-shots differ from the document, the studio
+   follows the one-shots: see HOUSE_RULES.
+
    Two things are NOT in the document and were kept from the first studio:
    the per-scene minutes (MINUTES) and the 2024 XP budgets (BUDGETS). Both
    are planning aids.
@@ -50,12 +53,12 @@ window.OneShotEngine = (function(){
       needs:["What players can interact with","More than one reasonable approach","Clues, and where they lead","Relevant DCs, with what success and failure do","NPC interactions"],
       tip:"Investigation, exploration, social play, planning or tracking, whichever the quest type calls for. No essential clue hangs on one successful check." },
     { id:"combat1", name:"Combat One", scene:true, combat:true, words:[300,600],
-      tip:"Happens for a story reason, is usually moderate, and changes what the party knows or where they stand. Stat blocks go in Appendix A." },
+      tip:"Happens for a story reason, is usually moderate, and changes what the party knows or where they stand. Write in full sentences: the answers below become the paragraphs of the fight." },
     { id:"escalation", name:"Escalation", scene:true, words:[300,700],
       needs:["New information or a complication","Things to interact with","Consequences of earlier choices","Chances to prepare, when appropriate","What they need to understand the climax"],
       tip:"Deepen the adventure; don’t repeat the first investigation." },
     { id:"climax", name:"Climax", scene:true, combat:true, words:[500,900],
-      tip:"More dangerous than the first fight, with a mechanic of its own. Keep the rules precise and skip the cinematic prose." },
+      tip:"More dangerous than the first fight, with a mechanic of its own. Write in full sentences, keep the rules precise and skip the cinematic prose." },
     { id:"reveal", name:"Reveal", scene:true, optional:true, words:[150,400],
       needs:["What the players learn","How the earlier clues connect to the truth"],
       tip:"Only needed when the reveal doesn’t happen inside the climax." },
@@ -67,35 +70,37 @@ window.OneShotEngine = (function(){
     { id:"quickref", name:"DM Quick Reference", words:[400,800],
       tip:"Scannable at the table. It condenses what is already in the adventure and adds no new lore." },
     { id:"statblocks", name:"Appendix A: Stat Blocks", words:null,
-      tip:"Every custom or modified creature needs a complete, usable stat block. So does any NPC who fights or casts spells." },
+      tip:"Every custom or modified creature needs a complete, usable stat block. So does any NPC who fights or casts spells. Each one is also printed beside the first fight that names it." },
     { id:"npcs", name:"Appendix B: Important NPCs", words:null,
       tip:"One or two major NPCs, 100–250 words each. Keep supporting NPCs short." },
-    { id:"extras", name:"Appendix C: Optional Material", words:null,
-      tip:"Only when useful: custom items, puzzles, special mechanics, handouts, spells, tables." }
+    { id:"scaling", name:"Appendix C: Encounter Scaling", words:null,
+      tip:"What changes for a smaller, larger, weaker or stronger party: how many of each enemy, and the boss’s HP. One entry for each thing that changes." },
+    { id:"extras", name:"Appendix D: Optional Material", words:null,
+      tip:"Only when useful: custom items, puzzles, special mechanics, handouts, maps, spells, tables." }
   ];
 
-  /* Combat scenes: the headings each one must include, in order.
-     `mark` is the bold label the finished module uses. */
+  /* Combat scenes: what each one must cover. These are prompts for the
+     writer; the finished module prints the answers as paragraphs. */
   var COMBAT_ONE = [
-    { k:"objective", label:"Encounter objective", mark:"Objective", hint:"What matters besides killing enemies" },
-    { k:"trigger",   label:"Trigger", mark:"Trigger", hint:"What starts the fight" },
-    { k:"monsters",  label:"Enemies", mark:"Enemies", hint:"Count and name of each" },
-    { k:"terrain",   label:"Terrain / environment", mark:"Terrain", hint:"Cover, hazards, things to use" },
-    { k:"tactics",   label:"Tactics", mark:"Tactics", hint:"Priorities, and when they flee or surrender" },
-    { k:"alternates",label:"Alternate approaches, if any", mark:"Alternate approaches", hint:"Talking, sneaking, something clever" },
-    { k:"outcome",   label:"Outcome", mark:"Aftermath", hint:"Victory, defeat, capture, escape" },
-    { k:"forward",   label:"Clue forward / what changes", mark:"Clue forward", hint:"What pushes the party deeper in" }
+    { k:"objective", label:"Encounter objective", hint:"What matters besides killing enemies" },
+    { k:"trigger",   label:"Trigger", hint:"What starts the fight" },
+    { k:"monsters",  label:"Enemies", hint:"Count and name of each" },
+    { k:"terrain",   label:"Terrain / environment", hint:"Cover, hazards, things to use" },
+    { k:"tactics",   label:"Tactics", hint:"Priorities, and when they flee or surrender" },
+    { k:"alternates",label:"Alternate approaches, if any", hint:"Talking, sneaking, something clever" },
+    { k:"outcome",   label:"Outcome", hint:"Victory, defeat, capture, escape" },
+    { k:"forward",   label:"Clue forward / what changes", hint:"What pushes the party deeper in" }
   ];
   var CLIMAX = [
-    { k:"objective", label:"Encounter objective", mark:"Objective", hint:"What matters besides killing enemies" },
-    { k:"trigger",   label:"Trigger", mark:"Trigger", hint:"What starts the fight" },
-    { k:"monsters",  label:"Enemies", mark:"Enemies", hint:"Count and name of each" },
-    { k:"terrain",   label:"Battlefield", mark:"Terrain", hint:"Cover, hazards, things to use" },
-    { k:"mechanic",  label:"Boss / special mechanics", mark:"Development", hint:"Phases, changing terrain, a ritual to interrupt, reinforcements…" },
-    { k:"tactics",   label:"Tactics", mark:"Tactics", hint:"Priorities, and what shifts as it goes" },
-    { k:"advantages",label:"Player advantages earned earlier", mark:"Advantages earned earlier", hint:"What their discoveries or preparation buy them" },
-    { k:"alternates",label:"Alternate outcomes", mark:"Alternate outcomes", hint:"Surrender, confession, escape, another way to win" },
-    { k:"outcome",   label:"What happens when the encounter ends", mark:"Aftermath", hint:"What they see, learn or find" }
+    { k:"objective", label:"Encounter objective", hint:"What matters besides killing enemies" },
+    { k:"trigger",   label:"Trigger", hint:"What starts the fight" },
+    { k:"monsters",  label:"Enemies", hint:"Count and name of each" },
+    { k:"terrain",   label:"Battlefield", hint:"Cover, hazards, things to use" },
+    { k:"mechanic",  label:"Boss / special mechanics", hint:"Phases, changing terrain, a ritual to interrupt, reinforcements…" },
+    { k:"tactics",   label:"Tactics", hint:"Priorities, and what shifts as it goes" },
+    { k:"advantages",label:"Player advantages earned earlier", hint:"What their discoveries or preparation buy them" },
+    { k:"alternates",label:"Alternate outcomes", hint:"Surrender, confession, escape, another way to win" },
+    { k:"outcome",   label:"What happens when the encounter ends", hint:"What they see, learn or find" }
   ];
 
   /* Starting minutes per scene. Each can be changed on its scene. */
@@ -120,20 +125,27 @@ window.OneShotEngine = (function(){
     "NPCs, places, lore and plot are original. Reference modules teach structure only."
   ];
 
+  /* How Danni's published one-shots are laid out. These win over the document. */
+  var HOUSE_RULES = [
+    "FIGHTS: head each one \"Combat Encounter: [Name]\" and write it as normal paragraphs, with no Objective/Trigger/Tactics labels. Say how the fight starts and what the enemies do, then \"**Roll initiative.** The party faces four Goblins.\", then what develops and what happens afterward. Everything the combat rules ask for still has to be covered.",
+    "STAT BLOCKS: print each creature's full stat block beside the first fight it appears in, and again in Appendix A. Later fights point back to it.",
+    "ENCOUNTER SCALING: Appendix C is a table with one row per party size (and per average level, if the adventure covers more than one), and a column for each thing that changes, such as the number of each enemy or the boss's HP. Add a DM Note in the fights that points to it."
+  ];
+
   /* The rules that travel with the copied brief, for an assistant that
      doesn't already have the Engine document. */
   var BRIEF_RULES = [
     "Write an original, complete, table-ready D&D one-shot module. Anything left blank is yours to invent; don't ask follow-up questions. Keep everything I supplied. Never reuse names, places, lore, items or plots from reference modules.",
-    "ORDER: Title, subtitle, Recommended Party, Quest Type, Estimated Runtime, Tone; Using This Adventure; History; I. Call to Adventure (with read-aloud text and a \"What [Quest Giver] Knows\" block); II. premise-appropriate investigation/exploration/social scene; III. Combat One; IV. Escalation/Discovery/Preparation; V. Climax/Combat Two; a separate Reveal only if it isn't part of the climax; Conclusion; Experience & Rewards; DM Quick Reference (adventure flow, major NPCs, essential clues with an alternate way to find each, combat, important DCs, contingencies); Appendix A: Stat Blocks; Appendix B: Important NPCs; Appendix C+ only if useful.",
+    "ORDER: Title, subtitle, Recommended Party, Quest Type, Estimated Runtime, Tone; Using This Adventure; History; I. Call to Adventure (with read-aloud text and a \"What [Quest Giver] Knows\" block); II. premise-appropriate investigation/exploration/social scene; III. Combat One; IV. Escalation/Discovery/Preparation; V. Climax/Combat Two; a separate Reveal only if it isn't part of the climax; Conclusion; Experience & Rewards; DM Quick Reference (adventure flow, major NPCs, essential clues with an alternate way to find each, combat, important DCs, contingencies); Appendix A: Stat Blocks; Appendix B: Important NPCs; Appendix C: Encounter Scaling; Appendix D+ only if useful.",
     "COMBAT: at least two actual combats, normally two or three. Combat One covers Objective, Trigger, Enemies, Terrain, Tactics, Alternate Approaches, Outcome, Clue Forward. The climax covers Objective, Trigger, Enemies, Battlefield, Boss/Special Mechanics, Tactics, Player Advantages Earned Earlier, Alternate Outcomes, and What Happens When the Encounter Ends. The finale is more dangerous and has a distinctive mechanic.",
     "MONSTERS: official, reskinned, modified or original, whatever fits best. Every custom or modified creature gets a complete stat block in Appendix A. Any creature or NPC that casts spells also gets one, with its spellcasting ability, spell save DC, spell attack bonus, and spells by level with slots; write out custom spells in full in an appendix. Scale composition, DCs, abilities and rewards to level and party size; never just inflate HP and damage.",
     "PLAY: meaningful investigation, exploration and NPC interaction. No essential clue depends on one successful check, and failed checks add a complication instead of stopping play. Include \"If the party instead...\" guidance near the scene it affects.",
     "RUNTIME: normally 3-4 hours, never over 6. Extra scenes add time; over about 4 hours, explain what causes it.",
     "LENGTH (words): Using 100-175; History 250-500; Call 300-600; Investigation 400-800 (mystery 600-1,000); Combat One 300-600; Escalation 300-700; Climax 500-900; Reveal 150-400; Conclusion 200-400; Rewards 100-250; Quick Reference 400-800; major NPCs 100-250 each. Main content about 3,500-6,000 without stat blocks. These are targets, not quotas.",
-    "FORMAT: Markdown. Roman numerals on playable scenes only. Read-aloud text in blockquotes, 50-150 words, with no DM-only information. NPC knowledge as a numbered list. Bold whole checks (**DC 13 Wisdom (Insight)**) and say what success and failure do. Bold contingency labels (**If the characters refuse the job:**). Combat uses bold labels: Objective, Enemies, Terrain, Trigger, Tactics, Development, Aftermath.",
+    "FORMAT: Markdown. Roman numerals on playable scenes only. Read-aloud text in blockquotes, 50-150 words, with no DM-only information. NPC knowledge as a numbered list. Bold whole checks (**DC 13 Wisdom (Insight)**) and say what success and failure do. Bold contingency labels (**If the characters refuse the job:**).",
     "Before you answer, check every rule above and revise anything that fails."
   ];
 
   return { QUESTS:QUESTS, SECTIONS:SECTIONS, COMBAT_ONE:COMBAT_ONE, CLIMAX:CLIMAX, MINUTES:MINUTES, BUFFER:BUFFER,
-           BUDGETS:BUDGETS, COMBAT_RULES:COMBAT_RULES, PLAY_RULES:PLAY_RULES, BRIEF_RULES:BRIEF_RULES };
+           BUDGETS:BUDGETS, COMBAT_RULES:COMBAT_RULES, PLAY_RULES:PLAY_RULES, BRIEF_RULES:BRIEF_RULES, HOUSE_RULES:HOUSE_RULES };
 })();

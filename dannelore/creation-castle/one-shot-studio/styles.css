@@ -96,6 +96,7 @@
 .os-list h3{ margin: 0; }
 .os-list + .os-list{ margin-top: 24px; }
 
+.os-cells{ display: grid; grid-template-columns: repeat(auto-fill, minmax(118px,1fr)); gap: 12px; margin: 0 0 14px; }
 .os-balance{ border-top: 1px dashed var(--line-gold); margin-top: 20px; }
 .os-balance h3{ margin-top: 18px; }
 .os-meter{ height: 8px; border-radius: 999px; background: var(--accent-soft); overflow: hidden; margin: 0 0 8px; }
