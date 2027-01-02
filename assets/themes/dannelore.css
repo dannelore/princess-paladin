@@ -6,7 +6,7 @@
    pp.css. Load this right after it:
      <link rel="stylesheet" href="/assets/pp.css">
      <link rel="stylesheet" href="/assets/themes/dannelore.css">
-   Used by: /dannelore/* (colors + the Princess Sofia/Ubuntu/Montserrat type stack)
+   Used by: /dannelore/* (colors + the Great Vibes/Ubuntu/Montserrat type stack)
    ========================================================================== */
 
 /* --- dannelore: rose on rose --- */
@@ -27,9 +27,10 @@
 
 .pp-dannelore .pp-title,
 .pp-dannelore h1.site-title{
-  font-family: 'Princess Sofia', cursive;
+  font-family: 'Great Vibes', cursive;
   font-size: clamp(2.4rem, 6vw, 4rem);
-  letter-spacing: 0.02em;
+  font-weight: 400;
+  letter-spacing: 0; /* script letters need to touch */
   color: var(--pink-deep);
 }
 
