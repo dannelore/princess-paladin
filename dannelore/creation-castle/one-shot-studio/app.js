@@ -105,6 +105,37 @@
     o[last] = value;
   }
 
+  /* ---------------- spellcasting ---------------- */
+
+  const SPELL_LEVELS = ['1st','2nd','3rd','4th','5th','6th','7th','8th','9th'];
+  const hasSpells = s => !!s && Object.values(s).some(has);
+  const ordinal = n => SPELL_LEVELS[n - 1] || `${n}th`;
+
+  function spellMarkdown(b) {
+    const s = b.spells;
+    if (!hasSpells(s)) return '';
+    const name = has(b.name) ? b.name.trim() : 'This creature';
+    const level = parseInt(s.level, 10), attack = String(s.attack || '').trim().replace(/^(?=\d)/, '+');
+    const numbers = [has(s.dc) ? `spell save DC ${String(s.dc).replace(/^\s*DC\s*/i, '').trim()}` : '', attack ? `${attack} to hit with spell attacks` : ''].filter(Boolean).join(', ');
+    const caster = level ? `${name} is ${[8, 11, 18].includes(level) ? 'an' : 'a'} ${level === 21 ? '21st' : ordinal(level)}-level spellcaster.` : `${name} can cast spells.`;
+    const ability = s.ability ? ` The spellcasting ability is ${s.ability}${numbers ? ` (${numbers})` : ''}.` : numbers ? ` (${numbers[0].toUpperCase() + numbers.slice(1)}.)` : '';
+    const italic = t => `*${t.trim().replace(/\*/g, '')}*`;
+    return join([`***Spellcasting.*** ${caster}${ability}`,
+      has(s.cantrips) ? `**Cantrips (at will):** ${italic(s.cantrips)}` : '',
+      ...SPELL_LEVELS.map((l, i) => {
+        const spells = s[`level${i + 1}`], slots = String(s[`slots${i + 1}`] || '').trim();
+        if (!has(spells) && !slots) return '';
+        return `**${l} level${slots ? ` (${slots} slot${slots === '1' ? '' : 's'})` : ''}:** ${has(spells) ? italic(spells) : '—'}`;
+      }),
+      ...lines(s.innate).map(l => { const m = l.match(/^([^:]+):\s*(.+)$/); return m ? `**${m[1]}:** ${italic(m[2])}` : italic(l); })]);
+  }
+  /* Spellcasting is a trait, so it goes above the Actions heading if there is one. */
+  function statText(b) {
+    const text = String(b.text || '').trim(), spells = spellMarkdown(b);
+    const at = text.search(/^(?:#{1,6}\s*|\*\*)Actions\b/mi);
+    return spells && at >= 0 ? join([text.slice(0, at).trim(), spells, text.slice(at)]) : join([text, spells]);
+  }
+
   /* ---------------- what the draft adds up to ---------------- */
 
   const scene = (a, id) => a.scenes[id] || {};
@@ -158,6 +189,7 @@
         if (!seen.has(label)) { seen.add(label); out.push({ label, where: s.title }); }
       }
     });
+    a.statblocks.forEach(b => { if (has(b.spells?.dc)) out.push({ label: `DC ${String(b.spells.dc).replace(/^\s*DC\s*/i, '').trim()} spell save`, where: b.name || 'Unnamed creature' }); });
     return out;
   }
   function sceneText(a, s) {
@@ -249,13 +281,30 @@
   const LISTS = {
     npcs: { one: 'NPC', fields: a => p => `<div class="os-fields">${input(a, p + 'name', 'Name')}${input(a, p + 'role', 'Role')}${input(a, p + 'impression', 'First impression')}
       ${area(a, p + 'personality', 'Personality', '', 2)}${area(a, p + 'motivation', 'Motivation', '', 2)}${area(a, p + 'relationship', 'Relationship to the quest', '', 2)}
-      ${area(a, p + 'secret', 'Secret, if any', '', 2)}${area(a, p + 'info', 'Essential information', 'What they know that the party needs', 2, 'span2')}</div>` },
+      ${area(a, p + 'secret', 'Secret, if any', '', 2)}${area(a, p + 'info', 'Essential information', 'What they know that the party needs', 2, 'span2')}</div>${statLink(a, getPath(a, p + 'id'))}` },
     clues: { one: 'clue', fields: a => p => `<div class="os-fields">${input(a, p + 'name', 'Clue')}${area(a, p + 'where', 'Where or how it’s found', '', 2)}${area(a, p + 'alt', 'Another way to find it', '', 2)}</div>` },
     contingencies: { one: 'contingency', fields: a => p => `<div class="os-fields">${input(a, p + 'name', 'If the party…', 'refuses the job')}${area(a, p + 'text', 'How to handle it', '', 2, 'span2')}</div>` },
     statblocks: { one: 'stat block', fields: a => p => `<div class="os-fields">${input(a, p + 'name', 'Creature')}${select(a, p + 'kind', 'Kind', [['original','Original'],['modified','Modified'],['reskinned','Reskinned'],['official','Official']])}
-      ${area(a, p + 'text', 'Stat block', 'AC, HP, speed, abilities, traits, actions, behavior. Markdown works.', 9, 'wide')}</div>` },
+      ${area(a, p + 'text', 'Stat block', 'AC, HP, speed, abilities, traits, actions, behavior. Markdown works.', 9, 'wide')}</div>${spellFields(a, p + 'spells.')}` },
     extras: { one: 'entry', fields: a => p => `<div class="os-fields">${input(a, p + 'name', 'Name', 'Item, puzzle, handout, table…', 'wide')}${area(a, p + 'text', 'Details', '', 5, 'wide')}</div>` }
   };
+  /* Spellcasting, folded away until a creature needs it. */
+  function spellFields(a, p) {
+    const s = getPath(a, p.slice(0, -1));
+    return `<details class="os-more" ${hasSpells(s) ? 'open' : ''}><summary>Spellcasting</summary>
+      <div class="os-fields">${select(a, p + 'ability', 'Spellcasting ability', [['', 'Not chosen'], ['Intelligence', 'Intelligence'], ['Wisdom', 'Wisdom'], ['Charisma', 'Charisma']])}
+        ${input(a, p + 'dc', 'Spell save DC', '13')}${input(a, p + 'attack', 'Spell attack bonus', '+5')}
+        ${input(a, p + 'level', 'Caster level, if it has one', '5')}${input(a, p + 'cantrips', 'Cantrips', 'light, sacred flame', 'span2')}</div>
+      <div class="os-spells">${SPELL_LEVELS.map((name, i) => `${input(a, `${p}slots${i + 1}`, `${name} slots`)}${input(a, `${p}level${i + 1}`, `${name}-level spells`)}`).join('')}</div>
+      <div class="os-fields">${area(a, p + 'innate', 'Without slots', 'One per line, like: 1/day each: fly, invisibility', 2, 'wide')}</div>
+      <p class="os-tip">Spells of your own go in Appendix C with their full text. <a href="${RULES_PDF}#page=100" target="_blank" rel="noopener">SRD spellcasting rules</a></p></details>`;
+  }
+  const sameName = (x, y) => has(x) && String(x).trim().toLowerCase() === String(y || '').trim().toLowerCase();
+  const statLink = (a, id) => {
+    const n = a.npcs.find(x => x.id === id), found = a.statblocks.some(b => sameName(b.name, n.name));
+    return `<button type="button" class="os-textlink" data-action="npc-stats" data-id="${id}">${found ? 'Open their stat block' : 'Add a stat block, for combat or spells'}</button> `;
+  };
+
   function listEditor(a, kind, heading = '') {
     const L = LISTS[kind];
     return `<div class="os-list"><div class="os-row">${heading ? `<h3>${heading}</h3>` : ''}<span class="os-sp"></span>${btn(`Add ${L.one}`, `data-add="${kind}"`)}</div>
@@ -433,12 +482,12 @@
   const PLAIN = {
     readAloud: s => quote(s),
     knows: (name, items) => `### What ${name} Knows\n\n${items.map((x, i) => `${i + 1}. ${x}`).join('\n')}`,
-    statblock: b => join([`## ${b.name || 'Unnamed creature'}`, b.kind ? `*${b.kind[0].toUpperCase() + b.kind.slice(1)}*` : '', b.text])
+    statblock: b => join([`## ${b.name || 'Unnamed creature'}`, b.kind ? `*${b.kind[0].toUpperCase() + b.kind.slice(1)}*` : '', statText(b)])
   };
   const BREW = {
     readAloud: s => `{{purple,#book,text-align:center,background:#aa88aa55,padding:5px,\n{{font-family:ScalySansRemake ${s.trim()} }}\n}}`,
     knows: (name, items) => `{{descriptive\n##### What ${name} Knows\n${items.map(x => `* ${x}`).join('\n')}\n}}`,
-    statblock: b => `{{monster,frame\n## ${b.name || 'Unnamed creature'}\n${(b.text || '').trim()}\n}}`
+    statblock: b => `{{monster,frame\n## ${b.name || 'Unnamed creature'}\n${statText(b)}\n}}`
   };
 
   function sectionMarkdown(a, id, f = PLAIN) {
@@ -646,6 +695,15 @@
       const copy = { ...JSON.parse(JSON.stringify(a)), id: uid(), title: `${a.title} (copy)`, created: Date.now(), updated: Date.now() };
       state.adventures.unshift(copy); state.current = copy.id; persist(); renderEditor(); toast('Duplicated. You’re in the copy now.');
     },
+    'npc-stats': (a, d) => {
+      const n = a.npcs.find(x => x.id === d.id);
+      let i = a.statblocks.findIndex(b => sameName(b.name, n.name));
+      if (i < 0) { i = a.statblocks.push({ id: uid(), name: n.name || '', kind: 'original' }) - 1; touch(a); }
+      openStep('statblocks');
+      const name = $(`#sheet [data-p="statblocks.${i}.name"]`);
+      name.closest('.os-item').scrollIntoView({ block: 'center' });
+      name.focus({ preventScroll: true });
+    },
     'reveal-on': a => { setPath(a, 'scenes.reveal.on', true); touch(a); openStep('reveal'); },
     'reveal-off': a => { setPath(a, 'scenes.reveal.on', false); touch(a); openStep('climax'); },
     'add-combat': a => { const e = newEncounter(); a.encounters.push(e); touch(a); openStep(`extra:${e.id}`); },
@@ -690,14 +748,14 @@
     }
     if (d.del) {
       const item = a[d.del].find(x => x.id === d.id);
-      const filled = item && Object.entries(item).some(([k, v]) => !['id','kind','difficulty'].includes(k) && typeof v === 'string' && has(v)) || d.del === 'encounters' && Object.values(scene(a, `extra:${d.id}`)).some(has);
+      const filled = item && Object.entries(item).some(([k, v]) => !['id','kind','difficulty'].includes(k) && typeof v === 'string' && has(v)) || hasSpells(item?.spells) || d.del === 'encounters' && Object.values(scene(a, `extra:${d.id}`)).some(has);
       if (filled && !confirm(`Remove ${item.name ? `“${item.name}”` : 'this'} and everything written in it?`)) return;
       a[d.del] = a[d.del].filter(x => x.id !== d.id);
       if (d.del === 'encounters') delete a.scenes[`extra:${d.id}`];
       touch(a); renderEditor();
       return;
     }
-    if (ACTIONS[d.action]) ACTIONS[d.action](a);
+    if (ACTIONS[d.action]) ACTIONS[d.action](a, d);
   }
 
   function init() {
