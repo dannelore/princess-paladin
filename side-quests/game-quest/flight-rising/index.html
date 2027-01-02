@@ -41,13 +41,14 @@
      parents and notes over the picture; everything is edited in Edit.
      Eggs (status "egg") sort last whatever the sort.
 
-     Family trees are worked out from sire and dam and read top to bottom:
-     up to great-grandparents, then the dragon beside its full and half
-     siblings, then offspring and grandchildren. An outside parent written
-     with its FR id is followed into the other lair when it lives there.
-     Under the tree, everyone in the lair who shares an ancestor within five
-     generations is listed nearest first, named (half brother, first cousin
-     once removed...) with the ancestor they share. Gone dragons count too.
+     Family trees are worked out from sire and dam: small square pictures,
+     every recorded ancestor up to five generations back (KIN_GENS, as far
+     as Flight Rising checks) with the oldest on top, then siblings, each
+     generation of descendants, and everyone else in the lair who shares an
+     ancestor within five generations, nearest first and named (half
+     brother, first cousin once removed...). An outside parent written with
+     its FR id shows its picture, links to Flight Rising, and is followed
+     into the other lair when it lives there. Gone dragons count too.
 
      "Who can breed?" lists the bachelorettes and bachelors (not eggs or
      the gone) and who each could pair with. Flight Rising refuses pairs
@@ -339,53 +340,89 @@
   .fr-fam{ display: flex; flex-direction: column; gap: 16px; }
   .fr-famhead{ display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
   .fr-famhead h2{ margin: 0; }
-  /* the tree reads top to bottom: oldest generation first, each a row */
-  .fr-tree{ display: flex; flex-direction: column; gap: 6px; }
-  .fr-gen{ display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-bottom: 12px; position: relative; }
-  .fr-gen + .fr-gen::before{
-    content: ""; position: absolute; left: 50%; top: -10px; height: 8px; border-left: 2px solid var(--line);
+  /* The tree: small square pictures, the oldest generation on top. Each
+     generation's tiles share one size (--t), so the labels beside them line
+     up. fitTree() shrinks a wide tree (--fit) until it fits the panel; one
+     too wide even then scrolls inside .fr-scroll. */
+  .fr-tree{ --lab: 112px; display: flex; flex-direction: column; gap: 16px; }
+  .fr-ped, .fr-famrow{ display: grid; grid-template-columns: var(--lab) minmax(0,1fr); gap: 0 12px; align-items: start; }
+  .fr-famrow{ border-top: 1px solid var(--line); padding-top: 12px; }
+  .fr-d0{ --t: calc(80px * var(--fit,1)); } .fr-d1{ --t: calc(68px * var(--fit,1)); } .fr-d2{ --t: calc(60px * var(--fit,1)); }
+  .fr-d3{ --t: calc(52px * var(--fit,1)); } .fr-d4{ --t: calc(46px * var(--fit,1)); } .fr-d5{ --t: calc(40px * var(--fit,1)); }
+  .fr-labs{ display: flex; flex-direction: column; gap: 16px; }
+  .fr-lab{ margin: 0; font-size: .74rem; font-weight: 600; line-height: 1.25; color: var(--dusk-deep); }
+  .fr-lab small{ display: block; font-size: .7rem; font-weight: 400; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+  .fr-labs .fr-lab{ height: calc(var(--t) + 30px); display: flex; flex-direction: column; justify-content: center; }
+  .fr-scroll{ overflow-x: auto; padding-bottom: 4px; }
+  .fr-scroll > .fr-branch{ width: max-content; margin: 0 auto; }
+  .fr-branch{ position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+  /* the lines: down from each parent, across, and down to their child */
+  .fr-up{ position: relative; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 16px; }
+  .fr-up > .fr-branch{ padding: 0 2px; }
+  .fr-up::after, .fr-up > .fr-branch::before, .fr-up > .fr-branch::after{ content: ""; position: absolute; border: 0 solid var(--line-strong); }
+  .fr-up::after{ left: 50%; bottom: 0; height: 8px; border-left-width: 1px; }
+  .fr-up > .fr-branch::before{ left: 50%; top: 100%; height: 8px; border-left-width: 1px; }
+  .fr-up > .fr-branch::after{ top: calc(100% + 8px); border-top-width: 1px; }
+  .fr-up > .fr-branch:first-child::after{ left: 50%; right: 0; }
+  .fr-up > .fr-branch:last-child::after{ left: 0; right: 50%; }
+  .fr-tiles{ --t: 58px; display: flex; flex-wrap: wrap; gap: 10px 6px; }
+  .fr-tile{
+    font: inherit; color: inherit; text-align: center; text-decoration: none; background: none; border: 0; padding: 0;
+    width: max(calc(var(--t) + 14px), 66px); display: flex; flex-direction: column; align-items: center; gap: 2px;
   }
-  .fr-genlist{ display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-  .fr-genlist > *{ flex: 1 1 140px; max-width: 220px; }
-  .fr-gen .fr-genlabel{ text-align: center; }
-  .fr-gen.great .fr-genlist > *{ flex-basis: 110px; max-width: 170px; }
-  .fr-gen.great .fr-node{ grid-template-columns: minmax(0,1fr); }
-  .fr-gen.great .fr-node .pic{ display: none; }
-  .fr-kinwrap{ border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 8px; }
-  .fr-kinwrap h3{ margin: 0; }
-  .fr-kin{ list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%,260px),1fr)); gap: 6px 18px; }
-  .fr-kin li{ display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 4px 0; border-bottom: 1px dotted var(--line); }
-  .fr-kin .what{ font-family: var(--font-serif); font-style: italic; color: var(--ink); }
-  .fr-kin small{ flex-basis: 100%; font-size: .74rem; color: var(--ink-soft); }
-  .fr-kin .gone{ font-family: var(--font-body); font-size: .6rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft); }
+  .fr-branch > .fr-tile{ height: calc(var(--t) + 30px); }
+  .fr-d4.fr-tile, .fr-d5.fr-tile{ width: max(calc(var(--t) + 8px), 54px); }
+  .fr-ped.tiny .fr-tile{ width: 58px; }
+  .fr-ped.tiny .fr-d3.fr-tile, .fr-ped.tiny .fr-d4.fr-tile{ width: 50px; }
+  /* at the smallest sizes the top row is pictures only; names are in the tooltip */
+  .fr-ped.tiny .fr-d5.fr-tile{ width: calc(var(--t) + 1px); }
+  .fr-ped.tiny .fr-d5.fr-tile b{ display: none; }
+  .fr-ped.tiny .fr-d5.fr-tile .sex{ display: none; }
+  .fr-ped.tiny .fr-d5.fr-tile, .fr-ped.tiny .fr-d5.fr-lab{ height: calc(var(--t) + 8px); }
+  .fr-ped.tiny .fr-up > .fr-branch{ padding: 0 1px; }
+  .fr-tiles .fr-tile{ width: 84px; }
+  button.fr-tile{ cursor: pointer; }
+  .fr-tile .pic{
+    position: relative; flex: none; width: var(--t); height: var(--t); box-sizing: border-box; border-radius: 6px; overflow: hidden;
+    background: var(--panel-tint); border: 1px solid var(--line); border-bottom: 3px solid var(--flight, var(--line-strong));
+  }
+  .fr-tile .pic img{ width: 100%; height: 100%; object-fit: cover; display: block; }
+  .fr-tile .sex{
+    position: absolute; right: 0; top: 0; min-width: 13px; padding: 1px 2px; border-bottom-left-radius: 5px;
+    background: rgba(255,253,250,.86); font-size: .62rem; line-height: 1.1; color: var(--ink);
+  }
+  a.fr-tile:hover .pic, button.fr-tile:hover .pic{ border-color: var(--accent); }
+  .fr-tile.self .pic{ border: 2px solid var(--accent); }
+  .fr-tile.gone .pic img{ opacity: .5; }
+  .fr-tile.out .pic, .fr-tile.unknown .pic{ border-style: dashed; }
+  .fr-tile.unknown{ color: var(--ink-soft); }
+  .fr-tile.unknown .pic{ display: grid; place-items: center; background: transparent; font-family: var(--font-serif); }
+  .fr-tile b, .fr-tile small{ max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+  .fr-tile b{ font-size: .7rem; font-weight: 600; line-height: 1.2; }
+  .fr-d4.fr-tile b, .fr-d5.fr-tile b, .fr-ped.tiny .fr-tile b{ font-size: .6rem; }
+  .fr-tile small{ font-size: .66rem; line-height: 1.2; color: var(--ink-soft); }
+  @media (max-width: 600px){
+    .fr-tree{ --lab: 66px; }
+    .fr-ped, .fr-famrow{ column-gap: 8px; }
+    .fr-lab{ font-size: .66rem; }
+    .fr-tiles .fr-tile{ width: 74px; }
+  }
+  .fr-gen{ display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-bottom: 12px; }
+  .fr-kinwrap{ display: flex; flex-direction: column; gap: 8px; }
+  .fr-kinwrap:empty{ display: none; }
   .fr-kinfar summary{ cursor: pointer; font-size: .85rem; color: var(--ink-soft); }
   .fr-kinfar p{ margin: 6px 0 0; line-height: 1.7; }
   .fr-genlabel{
     font-family: var(--font-body); font-size: .66rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
     color: var(--dusk-deep); margin: 0 0 2px;
   }
-  .fr-node{
-    font: inherit; color: inherit; text-align: left; display: grid; grid-template-columns: 40px minmax(0,1fr); gap: 2px 8px; align-items: center;
-    padding: 6px 8px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--white); min-width: 0;
-    border-left: 4px solid var(--flight, var(--line));
-  }
-  button.fr-node{ cursor: pointer; }
-  button.fr-node:hover{ border-color: var(--accent); border-left-color: var(--flight, var(--accent)); }
-  .fr-node.self{ background: var(--accent-soft); }
-  .fr-node.out, .fr-node.unknown{ background: transparent; border-style: dashed; }
-  .fr-node.unknown{ color: var(--ink-soft); font-style: italic; }
-  .fr-node .pic{ grid-row: 1 / 3; width: 40px; height: 40px; border-radius: 6px; background: var(--panel-tint); overflow: hidden; }
-  .fr-node .pic img{ width: 100%; height: 100%; object-fit: cover; display: block; }
-  .fr-node b{ font-weight: 600; font-size: .9rem; overflow-wrap: anywhere; }
-  .fr-node small{ font-size: .74rem; color: var(--ink-soft); }
   /* one quiet line for relatives no longer in this lair */
-  .fr-away{ align-self: center; max-width: 100%; margin: 2px 0 0; padding: 3px 10px; border: 1px dashed var(--line); border-radius: var(--radius-sm);
-    font-size: .74rem; line-height: 1.5; color: var(--ink-soft); text-align: center; }
+  .fr-away{ max-width: 100%; width: fit-content; margin: 8px 0 0; padding: 3px 10px; border: 1px dashed var(--line); border-radius: var(--radius-sm);
+    font-size: .74rem; line-height: 1.5; color: var(--ink-soft); }
   .fr-away span + span::before{ content: " · "; }
   .fr-away b{ font-weight: 600; }
   .fr-away i{ font-style: normal; opacity: .8; }
   .fr-away .fr-famlink{ font-size: inherit; color: inherit; }
-  .fr-node .role{ font-family: var(--font-body); font-size: .6rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--gold-deep); }
 </style>
 </head>
 <body class="pp-sidequest" data-nav-eyebrow="Side Quests" data-nav-title="Flight Rising">
@@ -536,7 +573,7 @@
         </div>
         <div class="fr-tree" id="tree"></div>
         <div class="fr-kinwrap" id="kinList"></div>
-        <p class="fr-hint">Tap a dragon to see their tree. Dashed ones live outside this lair. Dragons that have moved on stay listed under the Gone filter, so their families still count here.</p>
+        <p class="fr-hint">Tap a dragon to see their tree. Dashed ones live outside this lair and open on Flight Rising; faded ones have moved on, but their families still count here.</p>
       </section>
 
       <!-- ---------------- who can breed with whom ---------------- -->
@@ -1465,38 +1502,46 @@ function card(d){
 }
 
 /* ---------------- family tree ---------------- */
-function node(ref, role, self){
-  const tag = role ? `<span class="role">${esc(role)}</span>` : "";
-  const d = ref && ref.id ? byId(ref.id) : null;
-  if(d){
-    const pic = d.frId
-      ? `<img src="${renderUrl(d.frId)}" alt="" loading="lazy" onerror="this.remove()">` : "";
-    const sub = [d.breed, d.flight].filter(Boolean).join(" · ");
-    const flight = d.flight ? ` style="--flight:${FLIGHTS[d.flight]}"` : "";
-    return `<button class="fr-node${self ? " self" : ""}" type="button" data-fam="${esc(d.id)}"${flight}
-      ${self ? 'aria-current="true"' : ""}>
-      <span class="pic">${pic}</span><b>${esc(d.name)}</b><small>${tag}${tag && sub ? " " : ""}${esc(sub)}</small></button>`;
-  }
-  if(ref && ref.name){
-    return `<div class="fr-node out"><span class="pic"></span><b>${esc(ref.name)}</b><small>${tag}${tag ? " " : ""}outside the lair</small></div>`;
-  }
-  return `<div class="fr-node unknown"><span class="pic"></span><b>Unknown</b><small>${tag}</small></div>`;
+/* an outside parent is written "Starry (82658151)"; the number is its FR id */
+const refFrId = ref => (String((ref && ref.name) || "").match(/\d{5,}/) || [""])[0];
+const tileName = n => String(n).replace(/\s*\(\d{5,}\)\s*$/, "").replace(/^Unnamed (?=\S)/, "");
+
+/* One square: a picture with the name under it. dragon is a record from
+   either lair, or null with ref for a parent known only by name; with
+   neither it's a blank. role goes in the tooltip, note under the name. One
+   in the lair on show opens its own tree, the rest open on Flight Rising. */
+function tile(dragon, ref, role, opt){
+  const o = opt || {}, cls = o.cls ? " " + o.cls : "";
+  if(!dragon && !(ref && ref.name))
+    return `<div class="fr-tile unknown${cls}" title="${esc(role)}: not recorded"><span class="pic">?</span><b>Unknown</b></div>`;
+  const name = dragon ? dragon.name : ref.name, frId = dragon ? dragon.frId : refFrId(ref);
+  const k = dragon ? lairOf(dragon) : "", here = k === who, gone = here && dragon.status === "gone";
+  const sex = { F: "♀", M: "♂" }[dragon && dragon.gender || o.sex] || "";
+  const tip = [name, dragon && [dragon.breed, dragon.flight].filter(Boolean).join(" · "), role,
+    gone ? "moved on" : here ? "" : k ? `in ${LAIRS[k].label}'s lair` : "outside the lair"].filter(Boolean).join(", ");
+  const inner = `<span class="pic">${frId ? `<img src="${renderUrl(frId)}" alt="" loading="lazy" onerror="this.remove()">` : ""}${sex ? `<span class="sex">${sex}</span>` : ""}</span>
+    <b>${esc(tileName(name))}</b>${o.note ? `<small>${esc(o.note)}</small>` : ""}`;
+  const attrs = `class="fr-tile${here ? "" : " out"}${gone ? " gone" : ""}${cls}" title="${esc(tip)}" aria-label="${esc(tip)}"${dragon && dragon.flight ? ` style="--flight:${FLIGHTS[dragon.flight]}"` : ""}`;
+  if(here) return `<button type="button" data-fam="${esc(dragon.id)}" ${attrs}${o.cls && o.cls.includes("self") ? ' aria-current="true"' : ""}>${inner}</button>`;
+  return frId ? `<a href="${profileUrl(frId)}" target="_blank" rel="noopener" ${attrs}>${inner}</a>` : `<div ${attrs}>${inner}</div>`;
 }
 
-/* A tree node for a dragon found in either lair. One in the lair on show
-   opens its own tree; one in the other lair just says whose it is. */
-function kinNode(dragon, ref, role){
-  if(!dragon) return node(ref, role);
-  const k = lairOf(dragon);
-  if(k === who) return node({ id: dragon.id }, role).replace("</small></button>", (dragon.status === "gone" ? " · moved on" : "") + "</small></button>");
-  const tag = role ? `<span class="role">${esc(role)}</span> ` : "";
-  return `<div class="fr-node out"><span class="pic"></span><b>${esc(dragon.name)}</b><small>${tag}in ${esc(LAIRS[k].label)}'s lair</small></div>`;
+/* d with every recorded ancestor above, sire on the left, as nested boxes.
+   known[n] counts the ancestors recorded n generations back. */
+function pedigree(d){
+  const known = [1];
+  const branch = (dragon, ref, depth, role, sex) => {
+    if(depth && (dragon || ref)) known[depth] = (known[depth] || 0) + 1;
+    const ps = dragon && depth < KIN_GENS ? [dragon.sire, dragon.dam] : [];
+    const up = ps.some(Boolean) ? `<div class="fr-up">${ps.map((p, i) => {
+      const word = i ? "dam" : "sire";
+      return branch(resolveRef(p, dragon), p, depth + 1, role ? `${role}'s ${word}` : word[0].toUpperCase() + word.slice(1), i ? "F" : "M");
+    }).join("")}</div>` : "";
+    return `<div class="fr-branch">${up}${tile(dragon, ref, role, { cls: `fr-d${depth}${depth ? "" : " self"}`, sex: sex })}</div>`;
+  };
+  return { html: branch(d, null, 0, "", ""), known: known };
 }
-
-/* The parents of a link, as [ [dragon or null, link], [dragon or null, link] ] */
-function parentPair(dragon){
-  return dragon ? [dragon.sire, dragon.dam].map(p => [resolveRef(p, dragon), p]) : [[null, null], [null, null]];
-}
+const greats = (n, word) => n < 1 ? word[0].toUpperCase() + word.slice(1) : n === 1 ? "Great-" + word : n + "× great-" + word;
 
 /* What b is to a, from how many generations each sits below the nearest
    ancestor they share (0 means that dragon is the ancestor). */
@@ -1547,9 +1592,9 @@ function openFam(id, quiet){
   famId = id;
   $("famTitle").textContent = d.name + "'s family";
 
-  const row = (label, html, cls, extra) => `<div class="fr-gen${cls ? " " + cls : ""}"><p class="fr-genlabel">${label}</p>${html ? `<div class="fr-genlist">${html}</div>` : ""}${extra || ""}</div>`;
+  const row = (label, n, tiles, extra) => `<div class="fr-famrow"><p class="fr-lab">${label}<small>${n}</small></p><div>${tiles ? `<div class="fr-tiles">${tiles}</div>` : ""}${extra || ""}</div></div>`;
   /* dragons in a row who have moved on or live in the other lair get one
-     quiet line under the row instead of a card each. list is [{ o, tag }] */
+     quiet line under the row instead of a tile each. list is [{ o, tag }] */
   const away = o => o.status === "gone" || lairOf(o) !== who;
   const awayNote = list => {
     if(!list.length) return "";
@@ -1558,15 +1603,9 @@ function openFam(id, quiet){
       .concat(LAIR_KEYS.filter(k => k !== who).map(k => [`In ${LAIRS[k].label}'s lair`, list.filter(x => lairOf(x.o) === k)]));
     return `<p class="fr-away">${groups.filter(g => g[1].length).map(([t, xs]) => `<span><b>${esc(t)}:</b> ${xs.map(name).join(", ")}</span>`).join("")}</p>`;
   };
-  const none = t => `<div class="fr-node unknown"><span class="pic"></span><b>${t}</b><small></small></div>`;
-
-  /* up the tree: parents, grandparents, great-grandparents */
-  const parents = parentPair(d);
-  const grand = parents.flatMap(([p]) => parentPair(p));
-  const great = grand.flatMap(([p]) => parentPair(p));
-  const side = ["Sire's", "Dam's"];
-  const gpRole = i => `${side[i >> 1]} ${i % 2 ? "dam" : "sire"}`;
-  const anyKnown = list => list.some(([p, ref]) => p || ref);
+  /* up: every recorded ancestor */
+  const ped = pedigree(d), top = ped.known.length - 1;
+  const genLabel = n => `<p class="fr-lab fr-d${n}">${n === 0 ? "This dragon" : n === 1 ? "Parents" : greats(n - 2, "grand\u00adparents")}${n ? `<small>${ped.known[n]} of ${2 ** n}</small>` : ""}</p>`;
 
   /* across: siblings anywhere, by the parents they share */
   const pkey = x => [x.sire, x.dam].map(p => { const r = resolveRef(p, x); return r ? dragonKey(r) : p ? refKey(p) : null; });
@@ -1579,39 +1618,58 @@ function openFam(id, quiet){
     /* a dragon handed to the other lair is listed in both; keep the live copy */
     .filter((s, i, all) => !(s.o.status === "gone" && s.o.frId && all.some(t => t !== s && t.o.frId === s.o.frId && t.o.status !== "gone")));
 
-  /* down: offspring and their offspring */
-  const kids = childrenOf(d.id).sort((a,b) => a.added - b.added);
-  const grandkids = kids.flatMap(k => childrenOf(k.id).map(g => ({ g: g, via: k })));
-  const mateOf = k => { const other = k.sire && k.sire.id === d.id ? k.dam : k.sire; return other ? parentName(other) : ""; };
+  /* down: each generation of descendants, with the parent they came through */
+  const down = [];
+  const seen = new Set([d.id]);
+  for(let from = [d]; from.length && down.length < KIN_GENS;){
+    const next = from.flatMap(p => childrenOf(p.id).sort((a,b) => a.added - b.added).map(o => ({ o: o, via: p })))
+      .filter(x => !seen.has(x.o.id) && seen.add(x.o.id));
+    if(!next.length) break;
+    down.push(next);
+    from = next.map(x => x.o);
+  }
+  const mateOf = k => { const other = k.sire && k.sire.id === d.id ? k.dam : k.sire; return other ? tileName(parentName(other)) : ""; };
+  const downNote = (x, n) => n ? "via " + tileName(x.via.name) : mateOf(x.o) ? "with " + mateOf(x.o) : "";
 
   const rel = relatives(d);
   /* of the unrelated, only the ones d could actually breed with */
   const mates = plannable(d) ? rel.far.filter(o => plannable(o) && o.gender !== d.gender && !((isAncient(d) || isAncient(o)) && o.breed !== d.breed)) : [];
-  const relRow = r => `<li><button class="fr-famlink" type="button" data-fam="${esc(r.o.id)}">${esc(r.o.name)}</button>
-    <span class="what">${esc(r.text)}</span>${r.o.status === "gone" ? ' <span class="gone">moved on</span>' : ""}
-    <small>${r.best.up && r.best.down ? "shared ancestor " + esc(r.best.name) + ", " : ""}${r.best.up + r.best.down} step${r.best.up + r.best.down === 1 ? "" : "s"} apart</small></li>`;
+  /* the tree already has ancestors, siblings and descendants */
+  const others = rel.near.filter(r => r.best.up && r.best.down && r.best.up + r.best.down > 2);
+  /* a row of live dragons as tiles, with the rest in the quiet line; list is [{ o, tag }] */
+  const famRow = (label, list) => list.length ? row(label, list.length,
+    list.filter(x => !away(x.o)).map(x => tile(x.o, null, x.tag, { note: x.tag })).join(""), awayNote(list.filter(x => away(x.o)))) : "";
 
+  const oldScroll = quiet && $("tree").querySelector(".fr-scroll"), left = oldScroll ? oldScroll.scrollLeft : null;
   $("tree").innerHTML =
-    (anyKnown(great) ? row("Great-grandparents", great.map(([p, ref], i) => kinNode(p, ref, `${gpRole(i >> 1)}'s ${i % 2 ? "dam" : "sire"}`)).join(""), "great") : "") +
-    row("Grandparents", grand.map(([p, ref], i) => kinNode(p, ref, gpRole(i))).join(""), "grand") +
-    row("Parents", parents.map(([p, ref], i) => kinNode(p, ref, i ? "Dam" : "Sire")).join(""), "parents") +
-    row("This dragon" + (sibs.length ? ` and siblings (${sibs.length})` : ""), node({ id: d.id }, "", true) + sibs.filter(s => !away(s.o)).map(s => kinNode(s.o, null, s.role)).join(""), "self",
-      awayNote(sibs.filter(s => away(s.o)).map(s => ({ o: s.o, tag: s.role === "Full sibling" ? "" : s.role.replace("Half · ", "half, ") })))) +
-    row("Offspring" + (kids.length ? ` (${kids.length})` : ""),
-      kids.length ? kids.filter(k => !away(k)).map(k => kinNode(k, null, mateOf(k) ? "with " + mateOf(k) : "")).join("") : none("None yet"), "kids",
-      awayNote(kids.filter(away).map(k => ({ o: k, tag: mateOf(k) ? "with " + mateOf(k) : "" })))) +
-    (grandkids.length ? row(`Grandchildren (${grandkids.length})`, grandkids.filter(x => !away(x.g)).map(x => kinNode(x.g, null, "via " + x.via.name)).join(""), "kids",
-      awayNote(grandkids.filter(x => away(x.g)).map(x => ({ o: x.g, tag: "via " + x.via.name })))) : "");
+    `<div class="fr-ped"><div class="fr-labs">${ped.known.map((_, n) => genLabel(top - n)).join("")}</div>
+      <div class="fr-scroll" tabindex="0" role="group" aria-label="Ancestors of ${esc(d.name)}">${ped.html}</div></div>` +
+    (top < KIN_GENS ? `<p class="fr-hint">${top ? `Recorded ${top} generation${top === 1 ? "" : "s"} back, of the ${KIN_GENS} Flight Rising checks.` : `No parents recorded for ${esc(d.name)}.`}</p>` : "") +
+    famRow("Siblings", sibs.map(s => ({ o: s.o, tag: s.role }))) +
+    down.map((list, n) => famRow(n ? greats(n - 1, "grand\u00adchildren") : "Offspring", list.map(x => ({ o: x.o, tag: downNote(x, n) })))).join("") +
+    famRow("Other relatives", others.map(r => ({ o: r.o, tag: r.text })));
 
   $("kinList").innerHTML =
-    `<h3 class="fr-genlabel">How everyone in the lair is related to ${esc(d.name)}</h3>` +
-    (rel.near.length ? `<ul class="fr-kin">${rel.near.map(relRow).join("")}</ul>` : `<p class="fr-hint">Nobody in the lair shares an ancestor with ${esc(d.name)} within ${KIN_GENS} generations.</p>`) +
     (mates.length ? `<details class="fr-kinfar"><summary>Unrelated mates, not related within ${KIN_GENS} generations (${mates.length})</summary><p>${mates.map(o => `<button class="fr-famlink" type="button" data-fam="${esc(o.id)}">${esc(o.name)}</button>`).join(", ")}</p></details>` : "") +
     (rel.outside ? `<p class="fr-hint">Some of ${esc(d.name)}'s ancestors aren't on this page, so Flight Rising may know of more relatives.</p>` : "");
 
   $("fam").hidden = false;
+  fitTree(left);
   if(!quiet) $("fam").scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
+/* Shrink the tree until it fits the panel, down to 60%. One still wider
+   scrolls, and opens centred on its dragon (left keeps an earlier place). */
+function fitTree(left){
+  const ped = $("tree").querySelector(".fr-ped"), scroll = ped && ped.querySelector(".fr-scroll");
+  if(!scroll) return;
+  for(const fit of [1, .9, .8, .7, .6]){
+    ped.style.setProperty("--fit", fit);
+    ped.classList.toggle("tiny", fit < .75);
+    if(scroll.scrollWidth <= scroll.clientWidth) break;
+  }
+  scroll.scrollLeft = typeof left === "number" ? left : (scroll.scrollWidth - scroll.clientWidth) / 2;
+}
+window.addEventListener("resize", () => { if(famId) fitTree(); });
 function closeFam(){ $("fam").hidden = true; famId = null; }
 
 /* ---------------- who can breed with whom ----------------
