@@ -94,7 +94,12 @@ window.PPNav = (function(){
           { label:'Cast',     href:'/dannelore/rp/cast.html',     note:'Character sheets and face claims' },
           { label:'Wiki',     href:'/dannelore/rp/wiki.html',     note:'Places, things and lore, with backlinks' },
           { label:'Timeline', href:'/dannelore/rp/timeline.html', note:'Every thread, in story order' }
-        ]}
+        ]},
+
+        /* Creation Castle holds Danni's making tools. It has no hub page yet,
+           so the section opens straight onto its one tool. */
+        { name:'Creation Castle', href:'/dannelore/creation-castle/one-shot-studio/', indexLabel:'One-Shot Studio',
+          note:'Draft, balance and export D&D one-shots', pages:[] }
       ]
     },
 
