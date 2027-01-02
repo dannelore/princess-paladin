@@ -3,7 +3,8 @@
    /dannelore/creation-castle/one-shot-studio/app.js
 
    Draws the studio and keeps the drafts. What the sections are, how long
-   they should be and what the rules say all live in engine.js.
+   they should be and what the rules say all live in engine.js. The suggested
+   outline and the combat builds come from suggest.js.
 
    Drafts are saved in this browser first (localStorage, danniOneShotStudio.v1)
    and studio-sync.js copies them to Firestore.
@@ -14,6 +15,11 @@
      scenes{ sectionId: { name, readAloud, body, mins, on, … } }
      encounters[]   [0] is Combat One, [1] is the climax, the rest are extra
      npcs[] clues[] contingencies[] statblocks[] extras[]   rewards{} checks{}
+     theme, seed    the kind of plot chosen for suggestions, and which ideas
+     filled{}       a mark for each field a suggestion filled in. Text that still
+                    matches its mark hasn't been edited, so it can be swapped;
+                    anything Danni has changed is never touched. List items
+                    carry their own mark (auto) and their fight (from).
 
    Drafts from the first studio (no v) are converted by upgrade() when they
    are read. Nothing written in them is dropped.
@@ -21,7 +27,7 @@
 
 (() => {
   'use strict';
-  const E = window.OneShotEngine;
+  const E = window.OneShotEngine, S = window.OneShotSuggest;
   const STORE = 'danniOneShotStudio.v1';
   const RULES_PDF = new URL('rules/SRD-OGL_V5.1.pdf', document.baseURI).href;
 
@@ -46,6 +52,7 @@
   if (!Array.isArray(state.adventures)) state.adventures = [];
   if (!Array.isArray(state.compare)) state.compare = [];
   let step = 'setup';          /* the part of the draft that is open */
+  let ideasOpen = true;        /* whether the suggestions above a section are unfolded */
 
   /* ---------------- drafts ---------------- */
 
@@ -57,7 +64,8 @@
       questType: '', tone: '', setting: '', gimmick: '', hooks: '', avoid: '', notes: '', specs: {}, runtime: 210,
       created: Date.now(), updated: Date.now(), scenes: {},
       encounters: [newEncounter('', 'moderate'), newEncounter('', 'high')],
-      npcs: [], clues: [], contingencies: [], statblocks: [], scaling: [], scalingNotes: '', extras: [], rewards: {}, checks: {}
+      npcs: [], clues: [], contingencies: [], statblocks: [], scaling: [], scalingNotes: '', extras: [], rewards: {}, checks: {},
+      theme: '', seed: 0, filled: {}
     };
   }
 
@@ -304,6 +312,129 @@
   ];
   const passed = (a, c) => c.test ? c.test(a) : !!a.checks[c.id];
 
+  /* ---------------- suggestions ---------------- */
+
+  function usingText(a) {
+    return `This adventure is written for a party of ${a.party} ${levelText(a)} characters and takes about ${duration(runtime(a))} to run. It works as a one-shot or as a side quest in an existing campaign. Read the whole adventure before running it.\n\nThe main text is divided into numbered scenes, each covering a location, encounter or important plot point. Text meant to be read aloud is set apart from the rest. The DM Quick Reference after the rewards gathers the flow, clues, DCs and contingencies in one place.\n\nStat blocks are printed beside their encounters and gathered in Appendix A. More about the important NPCs is in Appendix B, and guidelines for scaling the fights are in Appendix C.`;
+  }
+  const planFor = a => S.plan(a, { parties: scaleParties(a), using: usingText(a), reveal: revealOn(a), chosen: Object.fromEntries(a.encounters.map(e => [e.id, e.build])) });
+
+  /* A short mark for a piece of text, to tell later whether it was edited. */
+  const mark = s => { let h = 5381; for (const ch of String(s)) h = (h * 33 ^ ch.codePointAt(0)) >>> 0; return h.toString(36); };
+  const itemMark = x => mark(JSON.stringify(Object.keys(x).filter(k => !['id','auto','from'].includes(k) && (typeof x[k] === 'object' ? Object.values(x[k] || {}).some(has) : has(x[k]))).sort().map(k => [k, x[k]])));
+  const untouched = x => !!x.auto && x.auto === itemMark(x);
+  const markKey = path => path.replace(/\./g, '_');
+  const ours = (a, path) => has(getPath(a, path)) && a.filled[markKey(path)] === mark(getPath(a, path));
+  const oneLine = path => /\.(name|giver)$/.test(path);
+  const perLine = path => /\.(free|asked|check|beliefs)$/.test(path);
+
+  function put(a, path, text) { setPath(a, path, text); a.filled[markKey(path)] = mark(text); }
+  function putItem(a, list, obj, from) {
+    const x = { id: uid(), ...obj, ...(from ? { from } : {}) };
+    x.auto = itemMark(x);
+    a[list].push(x);
+  }
+  /* Everything in one section that's blank, or still holds an earlier suggestion. */
+  function fillSection(a, ideas) {
+    const texts = {}, lists = {};
+    (ideas || []).forEach(x => { if (x.path) (texts[x.path] = texts[x.path] || []).push(x.text); else if (x.list) (lists[x.list] = lists[x.list] || []).push(x.item); });
+    let n = 0;
+    Object.entries(texts).forEach(([path, parts]) => {
+      const text = parts.join(perLine(path) ? '\n' : '\n\n');
+      if (has(getPath(a, path)) && !ours(a, path) || getPath(a, path) === text) return;
+      put(a, path, text); n++;
+    });
+    Object.entries(lists).forEach(([list, items]) => {
+      if (a[list].some(x => !x.from && !untouched(x))) return;
+      a[list] = a[list].filter(x => x.from);
+      items.forEach(x => putItem(a, list, x)); n += items.length;
+    });
+    return n;
+  }
+  /* One suggestion on its own: added after whatever is already there. */
+  function useIdea(a, x) {
+    if (x.list) { putItem(a, x.list, x.item); return; }
+    const now = String(getPath(a, x.path) || '').trim();
+    if (!now || oneLine(x.path)) put(a, x.path, x.text);
+    else { const mine = ours(a, x.path); setPath(a, x.path, now + (perLine(x.path) ? '\n' : '\n\n') + x.text); if (mine) a.filled[markKey(x.path)] = mark(getPath(a, x.path)); }
+  }
+  const ideaUsed = (a, x) => x.path ? String(getPath(a, x.path) || '').includes(x.text) : x.list ? a[x.list].some(y => Object.entries(x.item).every(([k, v]) => !has(v) || y[k] === v)) : false;
+
+  /* Put a build into a fight: its enemies, XP, stat blocks and scaling rows,
+     and the rest of the fight's fields where they're blank. */
+  function useBuild(a, i, b) {
+    const e = a.encounters[i];
+    e.build = b.kind; e.xp = b.xp;
+    put(a, `encounters.${i}.monsters`, b.enemies);
+    const elsewhere = name => a.encounters.some(x => x !== e && nameRegex(name)?.test(x.monsters || ''));
+    a.statblocks = a.statblocks.filter(x => x.from !== e.id || !untouched(x) || elsewhere(x.name));
+    b.units.forEach(u => {
+      if (!a.statblocks.some(x => sameName(x.name, u.name))) putItem(a, 'statblocks', { name: u.name, kind: u.borrowed ? 'reskinned' : 'official', text: S.stats(u) }, e.id);
+    });
+    a.scaling = a.scaling.filter(x => x.from !== e.id || !untouched(x));
+    b.rows.forEach(r => { const name = i === 1 ? r.name : `${r.name} (${i ? 'extra' : 'first'} fight)`; if (!a.scaling.some(x => sameName(x.name, name))) putItem(a, 'scaling', { name, cells: r.cells }, e.id); });
+    const s = playable(a).find(x => x.enc === i);
+    fillSection(a, planFor(a).sections[s.id]);
+  }
+  /* Take back whatever was suggested and never edited. */
+  function clearSuggestions(a) {
+    Object.keys(a.filled).forEach(k => { const path = k.replace(/_/g, '.'); if (ours(a, path)) setPath(a, path, ''); });
+    ['npcs','clues','contingencies','statblocks','scaling','extras'].forEach(k => { a[k] = a[k].filter(x => !untouched(x)); });
+    a.encounters.forEach(e => { if (!has(e.monsters)) { e.xp = 0; delete e.build; } });
+    a.filled = {};
+  }
+
+  const rich = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n+- /g, '<br>• ').replace(/\n\n/g, '<br><br>').replace(/\n/g, '<br>');
+
+  function buildCards(a, f, i) {
+    return `<div class="os-builds">${f.list.map((b, n) => {
+      const on = a.encounters[i].build === b.kind && a.encounters[i].monsters === b.enemies;
+      return `<article class="os-build${on ? ' on' : ''}"><h4>${b.name}${on ? ' <small>in use</small>' : n === 0 ? ' <small>best fit</small>' : ''}</h4>
+        <ul>${b.units.map(u => `<li><b>${u.n}</b> × ${esc(u.name)} <small>CR ${u.m.cr}, AC ${u.m.ac}, ${u.m.hp} HP${u.borrowed ? `, ${esc(u.m.n)} stats` : ''}</small></li>`).join('')}</ul>
+        <p>${esc(b.why)}</p>${b.watch.length ? `<p class="os-watch"><b>Watch out:</b> ${esc(b.watch.join(' '))}</p>` : ''}
+        <p class="os-tip">${fmt(b.xp)} of ${fmt(b.budget)} XP (${b.pct}%), ${b.diff}</p>
+        ${btn(on ? 'Use it again' : 'Use this fight', `data-build="${b.kind}" data-enc="${i}"`)}</article>`;
+    }).join('')}</div>`;
+  }
+
+  /* The suggestions shown above a section's own fields. */
+  function ideasHTML(a) {
+    const plan = planFor(a), ideas = plan.sections[step] || [], s = playable(a).find(x => x.id === step), fight = s && s.enc !== undefined ? plan.fights[s.enc] : null;
+    if (!ideas.length && !fight) return '';
+    const left = ideas.some(x => (x.path || x.list) && !ideaUsed(a, x));
+    return `<details class="os-ideas" id="ideas" ${ideasOpen ? 'open' : ''}><summary>Suggestions for this section</summary>
+      ${fight ? `<h3>Recommended fights</h3><p class="os-tip">Picked for ${esc(plan.theme.name.toLowerCase())} and a party of ${a.party} at level ${a.minLevel}. Using one adds the enemies, their stat blocks and their scaling table, and fills in any blanks below.</p>${buildCards(a, fight, s.enc)}<h3>For this fight</h3>` : ''}
+      <div class="os-idea-list">${ideas.map((x, i) => `<div class="os-idea"><p><b>${esc(x.label)}</b><br>${rich(x.text)}</p>${!x.path && !x.list ? '' : ideaUsed(a, x) ? '<span class="os-used">Added</span>' : fight && /\.monsters$/.test(x.path) ? '' : btn('Use', `data-idea="${i}" aria-label="Use: ${esc(x.label)}"`)}</div>`).join('')}</div>
+      ${left ? btn('Fill the blanks here', 'data-action="fill-section"', 'pp-btn-sm') : ''}</details>`;
+  }
+
+  function outlineSheet(a) {
+    const plan = planFor(a), auto = [['', 'Choose for me'], ...plan.themes];
+    const why = a.theme ? 'You chose the kind of enemy.' : plan.sure ? `Read as <b>${esc(plan.theme.name)}</b>, because you mentioned ${esc(listed(plan.words.slice(0, 4).map(w => `“${w}”`))) || 'it'}.` : `Nothing in your concept points to a kind of enemy, so <b>${esc(plan.theme.name)}</b> is a guess. Pick a better fit, or add more to the concept.`;
+    return `<h2 class="os-h">Suggested outline</h2>
+      <p>Ideas for every section, built from your adventure details. Use all of it, or open a section and take only the parts you like.</p>
+      <div class="os-note"><p>${why}</p><div class="os-fields os-two">${select(a, 'theme', 'Kind of enemy', auto)}</div></div>
+      <div class="os-row os-outline-actions">${btn('Fill in the blanks', 'data-action="fill-all"', 'pp-btn-sm')}${btn('Different ideas', 'data-action="reroll"')}${btn('Copy the outline', 'data-action="copy-outline"')}${Object.keys(a.filled).length || a.statblocks.some(untouched) ? '<button type="button" class="os-textlink" data-action="clear-ideas">Take out suggestions I haven’t edited</button>' : ''}</div>
+      ${planned(a).map(o => {
+        const s = playable(a).find(x => x.id === o.id), ideas = plan.sections[o.id] || [], fight = s && s.enc !== undefined ? plan.fights[s.enc] : null;
+        if (!ideas.length) return '';
+        return `<section class="os-plan"><div class="os-row"><h3>${esc(o.title)}</h3><span class="os-sp"></span><button type="button" class="os-textlink" data-step="${o.id}" aria-label="Open ${esc(o.title)}">Open</button></div>
+          ${fight ? buildCards(a, fight, s.enc) : ''}
+          <dl class="os-dl">${ideas.filter(x => !(fight && /\.monsters$/.test(x.path || ''))).map(x => `<dt>${esc(x.label)}</dt><dd>${rich(x.text)}</dd>`).join('')}</dl></section>`;
+      }).join('')}`;
+  }
+  const planned = a => outline(a).filter(o => !['setup','outline','check'].includes(o.id));
+
+  function outlineText(a) {
+    const plan = planFor(a), plain = s => String(s).replace(/\n+/g, '\n  ');
+    return join([`# ${a.title}: suggested outline`, a.premise, ...planned(a).map(o => {
+      const s = playable(a).find(x => x.id === o.id), fight = s && s.enc !== undefined ? plan.fights[s.enc] : null;
+      const rows = (plan.sections[o.id] || []).filter(x => !(fight && /\.monsters$/.test(x.path || ''))).map(x => `- **${x.label}:** ${plain(x.text)}`);
+      return rows.length ? join([`## ${o.title}`, fight ? fight.list.map(b => `- **${b.name}${b === fight.use ? ' (suggested)' : ''}:** ${buildLine(b)}`).join('\n') : '', rows.join('\n')]) : '';
+    })]);
+  }
+  const buildLine = b => `${listed(b.units.map(u => `${u.n} ${u.name} (${u.borrowed ? u.m.n + ' stats, ' : ''}CR ${u.m.cr})`))}, ${fmt(b.xp)} of ${fmt(b.budget)} XP`;
+
   /* ---------------- form pieces ---------------- */
 
   const input = (a, path, label, hint = '', cls = '') =>
@@ -390,13 +521,13 @@
 
   /* Everything in the left-hand outline. */
   function outline(a) {
-    return [{ id: 'setup', title: 'Adventure details' }, { id: 'using', title: 'Using This Adventure' }, { id: 'history', title: 'History' },
+    return [{ id: 'setup', title: 'Adventure details' }, { id: 'outline', title: 'Suggested outline' }, { id: 'using', title: 'Using This Adventure' }, { id: 'history', title: 'History' },
       ...playable(a).map(s => ({ id: s.id, title: s.title })),
       ...['conclusion','rewards','quickref','statblocks','npcs','scaling','extras'].map(id => ({ id, title: section(id).name })),
       { id: 'check', title: 'Final check' }];
   }
   function outlineNote(a, id) {
-    if (id === 'setup') return '';
+    if (id === 'setup' || id === 'outline') return '';
     if (id === 'check') return `${CHECKS.filter(c => passed(a, c)).length}/${CHECKS.length}`;
     if (['statblocks','npcs','scaling','extras'].includes(id)) return a[id].length || '';
     const n = sectionWords(a, id);
@@ -469,6 +600,7 @@
   function sheetHTML(a) {
     if (step === 'setup') return `<h2 class="os-h">Adventure details</h2><div class="os-fields">${input(a, 'subtitle', 'Subtitle', 'One line for the cover', 'wide')}</div>${setupFields(a)}`;
     if (step === 'check') return checkHTML(a);
+    if (step === 'outline') return outlineSheet(a);
 
     const s = playable(a).find(x => x.id === step);
     const base = s ? s.base : section(step);
@@ -477,7 +609,7 @@
       ${t ? `<p class="os-words" id="sheet-words">${wordLine(a, step)}</p>` : ''}
       ${base.needs ? `<ul class="os-needs">${base.needs.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}
       ${step === 'invest' || step === 'escalation' ? (q => q ? `<p class="os-note"><b>${q.name}</b> leans on ${q.emphasize.join(', ')}. ${q.rule}</p>` : '')(quest(a)) : ''}`;
-    return head + sheetBody(a, s);
+    return head + ideasHTML(a) + sheetBody(a, s);
   }
 
   function sheetBody(a, s) {
@@ -512,8 +644,7 @@
       case 'quickref': return quickrefHTML(a);
       case 'scaling': return `${listEditor(a, step)}<div class="os-fields">${area(a, 'scalingNotes', 'Advice for the DM', 'When to allow a short rest, what to leave out for a small party', 3, 'wide')}</div>`;
       case 'statblocks': case 'npcs': case 'extras': return listEditor(a, step);
-      default: return `<div class="os-fields">${area(a, p + 'body', section(step).name, '', 14, 'wide')}</div>
-        ${step === 'using' && !has(scene(a, 'using').body) ? btn('Write a starting version', 'data-action="using"') : ''}`;
+      default: return `<div class="os-fields">${area(a, p + 'body', section(step).name, '', 14, 'wide')}</div>`;
     }
   }
 
@@ -644,7 +775,7 @@
     const one = s => String(s || '').trim().replace(/\s*\n+\s*/g, '; ');
     return join(['# DM Quick Reference',
       block('Adventure Flow', [...playable(a).map(s => s.title), 'Conclusion']),
-      block('Major NPCs', a.npcs.filter(n => has(n.name)).map(n => `**${n.name}:** ${[n.role, n.motivation, n.info].filter(has).map(one).join('. ')}`)),
+      block('Major NPCs', a.npcs.filter(n => has(n.name)).map(n => `**${n.name}:** ${[n.role, n.motivation, n.info].filter(has).map(x => sentence(one(x))).join(' ')}`)),
       block('Essential Clues', a.clues.filter(c => has(c.name)).map(c => `**${c.name}:** ${one(c.where)}${has(c.alt) ? ` *Or:* ${one(c.alt)}` : ''}`)),
       block('Combat', playable(a).filter(s => s.enc !== undefined && encounterStarted(a.encounters[s.enc], s.enc)).map(s => {
         const e = a.encounters[s.enc];
@@ -687,6 +818,7 @@
       quest(a) ? `For a ${quest(a).name} adventure, emphasize ${quest(a).emphasize.join(', ')}. ${quest(a).rule}` : '',
       'HOUSE FORMAT (how my finished one-shots are laid out; follow this even where the Engine document says otherwise):\n\n' + E.HOUSE_RULES.map(r => `- ${r}`).join('\n'),
       'RULES (skip if you already have the Danni One-Shot Engine document):\n\n' + E.BRIEF_RULES.map((r, i) => `${i + 1}. ${r}`).join('\n'),
+      a.encounters.some(e => !has(e.monsters)) ? 'COMBAT IDEAS (SRD monsters that fit the budget; use them or do better):\n\n' + planFor(a).fights.map((f, i) => has(a.encounters[i].monsters) ? '' : `- ${playable(a).find(s => s.enc === i).title}: ${f.list.slice(0, 2).map(buildLine).join('; or ')}`).filter(Boolean).join('\n') : '',
       started.length ? 'WRITTEN SO FAR (keep this, build around it, and fill in what is missing):\n\n' + join(started.map(id => sectionMarkdown(a, id))) : '']);
   }
 
@@ -781,7 +913,7 @@
     const tab = name === 'editor' || name === 'compare' ? 'library' : name;
     $$('#tabs [data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === tab));
   }
-  function openDraft(id) { state.current = id; step = 'setup'; renderEditor(); showView('editor'); window.scrollTo(0, 0); }
+  function openDraft(id, at = 'setup') { state.current = id; step = at; renderEditor(); showView('editor'); window.scrollTo(0, 0); }
 
   /* ---------------- events ---------------- */
 
@@ -805,6 +937,7 @@
     if (/Level$/.test(t.dataset.p) && tidyLevels(a, t.dataset.p)) ['minLevel','maxLevel'].forEach(k => { t.closest('.os-fields').querySelector(`[data-p="${k}"]`).value = a[k]; });
     if (inNew) return;
     touch(a);
+    if (t.dataset.p === 'theme') { renderEditor(); $('#sheet [data-p="theme"]').focus({ preventScroll: true }); return; }
     refreshAround(a);
     const m = t.dataset.p.match(/^encounters\.(\d+)\.(xp|difficulty)$/);
     if (m) $('#budget-line').innerHTML = budgetLine(a, Number(m[1]));
@@ -834,11 +967,26 @@
     'reveal-on': a => { setPath(a, 'scenes.reveal.on', true); touch(a); openStep('reveal'); },
     'reveal-off': a => { setPath(a, 'scenes.reveal.on', false); touch(a); openStep('climax'); },
     'add-combat': a => { const e = newEncounter(); a.encounters.push(e); touch(a); openStep(`extra:${e.id}`); },
-    'using': a => {
-      setPath(a, 'scenes.using.body', `This adventure is written for a party of ${a.party} ${levelText(a)} characters and takes about ${duration(runtime(a))} to run. It works as a one-shot or as a side quest in an existing campaign. Read the whole adventure before running it.\n\nThe main text is divided into numbered scenes, each covering a location, encounter or important plot point. Text meant to be read aloud is set apart from the rest. The DM Quick Reference after the rewards gathers the flow, clues, DCs and contingencies in one place.\n\nStat blocks are printed beside their encounters and gathered in Appendix A. More about the important NPCs is in Appendix B, and guidelines for scaling the fights are in Appendix C.`);
-      touch(a); renderEditor();
-    }
+    'fill-section': a => { const n = fillSection(a, planFor(a).sections[step]); touch(a); stay(); toast(n ? 'Filled in. Edit anything you like.' : 'Nothing was blank'); },
+    'fill-all': a => {
+      const plan = planFor(a);
+      plan.fights.forEach((f, i) => { if (!has(a.encounters[i].monsters) || ours(a, `encounters.${i}.monsters`)) useBuild(a, i, f.use); });
+      const fresh = planFor(a);
+      planned(a).forEach(o => fillSection(a, fresh.sections[o.id]));
+      touch(a); stay(); toast('Outline added. Anything you wrote was left alone.');
+    },
+    'reroll': a => { a.seed = (Number(a.seed) || 0) + 1; touch(a); stay(); toast('New ideas. Press “Fill in the blanks” to use them.'); },
+    'clear-ideas': a => { clearSuggestions(a); touch(a); stay(); toast('Taken out. Anything you edited is still there.'); },
+    'copy-outline': a => copyModal('Copy the outline', 'Every suggestion, as Markdown.', outlineText(a))
   };
+
+  /* Redraw without losing your place on the page. */
+  function stay() {
+    const y = scrollY, from = document.activeElement?.dataset?.action;
+    renderEditor();
+    window.scrollTo(0, y);
+    (from && $(`#sheet [data-action="${from}"]`) || $('#ideas summary') || $('#outline [aria-current]'))?.focus({ preventScroll: true });
+  }
 
   function onClick(e) {
     const t = e.target.closest('button, [data-view]');
@@ -867,6 +1015,13 @@
     const a = current();
     if (!a) return;
     if (d.step) { openStep(d.step); return; }
+    if (d.build) {
+      const i = Number(d.enc), b = planFor(a).fights[i].list.find(x => x.kind === d.build);
+      if (has(a.encounters[i].monsters) && !ours(a, `encounters.${i}.monsters`) && !confirm('Replace the enemies you wrote for this fight?')) return;
+      useBuild(a, i, b); touch(a); stay(); toast(`${b.name} added, with stat blocks and scaling`);
+      return;
+    }
+    if (d.idea) { useIdea(a, planFor(a).sections[step][Number(d.idea)]); touch(a); stay(); return; }
     if (d.add) {
       a[d.add].push({ id: uid(), name: '', ...(d.add === 'statblocks' ? { kind: 'original' } : {}) });
       touch(a); renderEditor();
@@ -875,7 +1030,7 @@
     }
     if (d.del) {
       const item = a[d.del].find(x => x.id === d.id);
-      const filled = item && Object.entries(item).some(([k, v]) => !['id','kind','beside','difficulty'].includes(k) && typeof v === 'string' && has(v)) || hasSpells(item?.spells) || Object.values(item?.cells || {}).some(has) || d.del === 'encounters' && Object.values(scene(a, `extra:${d.id}`)).some(has);
+      const filled = item && Object.entries(item).some(([k, v]) => !['id','kind','beside','difficulty','auto','from','build'].includes(k) && typeof v === 'string' && has(v)) || hasSpells(item?.spells) || Object.values(item?.cells || {}).some(has) || d.del === 'encounters' && Object.values(scene(a, `extra:${d.id}`)).some(has);
       if (filled && !confirm(`Remove ${item.name ? `“${item.name}”` : 'this'} and everything written in it?`)) return;
       a[d.del] = a[d.del].filter(x => x.id !== d.id);
       if (d.del === 'encounters') delete a.scenes[`extra:${d.id}`];
@@ -890,6 +1045,7 @@
     room.addEventListener('click', onClick);
     room.addEventListener('input', onInput);
     room.addEventListener('change', onInput);
+    room.addEventListener('toggle', e => { if (e.target.id === 'ideas') ideasOpen = e.target.open; }, true);
     $('#starter-form').addEventListener('submit', e => {
       e.preventDefault();
       if (!has(fresh.premise)) { toast('Add a concept first'); $('#new-fields [data-p="premise"]').focus(); return; }
@@ -898,7 +1054,7 @@
       state.adventures.unshift(fresh);
       const id = fresh.id;
       fresh = blankDraft();
-      persist(); openDraft(id);
+      persist(); openDraft(id, 'outline');
     });
     $('#library-search').addEventListener('input', renderLibrary);
     $('#library-sort').addEventListener('change', renderLibrary);
